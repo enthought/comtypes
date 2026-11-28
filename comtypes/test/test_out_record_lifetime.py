@@ -267,15 +267,24 @@ class TestReleaseAutomatically(unittest.TestCase):
         # sentinel is still alive.
         self.assertEqual(obj.GetLiveSentinelCount(), 1)
         del unk
-        del rec
-        gc.collect()
-        # CHARACTERIZATION: The sentinel IS released, count becomes 0.
         self.assertEqual(
             obj.GetLiveSentinelCount(),
             0,
-            msg="CHARACTERIZATION: Expected sentinel to be released on del, "
-            "and current behavior does release it. This test records the "
-            "current behavior; it will fail if the behavior changes.",
+            msg="CHARACTERIZATION: `unk` is a borrowed pointer, so it should "
+            "NOT be released here. The record still owns the sentinel, so the "
+            "live count should be 1.",
+        )
+        del rec
+        gc.collect()
+        self.assertEqual(
+            obj.GetLiveSentinelCount(),
+            0,
+            msg="CHARACTERIZATION: This is correct if the record is really "
+            "released and the sentinel is also released. But this count ONLY "
+            "reflects the release of `unk` above. Once the borrowed-pointer "
+            "release is fixed, this live count will be 1 until the feature "
+            "that automatically releases a record returned from a COM vtable "
+            "method is implemented. See #1014 and #1012.",
         )
 
     @unittest.skip("Known leak: record resources are not released on deletion.")
