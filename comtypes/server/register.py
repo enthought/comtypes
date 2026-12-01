@@ -232,7 +232,7 @@ class Registrar:
                 _debug("UnRegisterTypeLib(%s, %s, %s)", *tlib)
                 UnRegisterTypeLib(*tlib)
             except OSError as detail:
-                if not get_winerror(detail) in (
+                if get_winerror(detail) not in (
                     TYPE_E_REGISTRYACCESS,
                     TYPE_E_CANTLOADLIBRARY,
                 ):
