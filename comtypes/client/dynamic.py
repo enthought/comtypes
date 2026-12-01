@@ -1,11 +1,12 @@
 import ctypes
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast, overload
 
 from comtypes import GUID, COMError, IUnknown, _is_object, automation
 from comtypes import hresult as hres
 from comtypes.client import lazybind
 
 _T_IUnknown = TypeVar("_T_IUnknown", bound=IUnknown)
+_T = TypeVar("_T")
 # These errors generally mean the property or method exists,
 # but can't be used in this context - eg, property instead of a method, etc.
 # Used to determine if we have a real error or not.
@@ -18,7 +19,15 @@ ERRORS_BAD_CONTEXT = [
 ]
 
 
-def Dispatch(obj):
+@overload
+def Dispatch(obj: "_Dispatch") -> "_Dispatch": ...
+@overload
+def Dispatch(
+    obj: "ctypes._Pointer[automation.IDispatch]",
+) -> "_Dispatch | lazybind.Dispatch": ...
+@overload
+def Dispatch(obj: _T) -> _T: ...
+def Dispatch(obj: Any) -> Any:
     """Wrap an object in a Dispatch instance, exposing methods and properties
     via fully dynamic dispatch.
     """
@@ -26,7 +35,7 @@ def Dispatch(obj):
         return obj
     if isinstance(obj, ctypes.POINTER(automation.IDispatch)):
         try:
-            tinfo = obj.GetTypeInfo(0)
+            tinfo = cast("automation.IDispatch", obj).GetTypeInfo(0)
         except (OSError, COMError):
             return _Dispatch(obj)
         return lazybind.Dispatch(obj, tinfo)
