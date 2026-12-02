@@ -96,7 +96,7 @@ class _cominterface_meta(type):
             # Depending on a version or revision of Python, this may be essential.
             return self
 
-        # If we sublass a COM interface, for example:
+        # If we subclass a COM interface, for example:
         #
         # class IDispatch(IUnknown):
         #     ....

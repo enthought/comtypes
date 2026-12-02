@@ -106,7 +106,7 @@ class BasicTest(ut.TestCase):
         IDerived._methods_ = []
 
     def test_identity(self):
-        # COM indentity rules
+        # COM identity rules
 
         # these should be identical
         a = POINTER(IUnknown)()

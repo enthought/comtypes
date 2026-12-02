@@ -27,7 +27,7 @@ However, there is **no means to say** that you must understand all of these thin
 
 The purpose of this document is to provide a pathway for you to contribute to this community even if you only know a small portion of this package.
 
-Please keep the followings in your mind:
+Please keep the following in your mind:
 - :point_right: Please follow the following guidelines when posting a [GitHub Pull Request](https://github.com/enthought/comtypes/pulls) or filing a [GitHub Issue](https://github.com/enthought/comtypes/issues) on this project.
 - :bow: The community may not be able to process and reply to your issue or PR right-away. Participants in the community have a lot of work to do besides `comtypes`, but they would try their best.
 - :book: For code of conduct, please read [Contributor Covenant](https://www.contributor-covenant.org/).

@@ -470,7 +470,7 @@ argument ``["in"]``, ``["out"]``, or ``["in", "out"]``, and whether
 this method is a getter or setter of a property.  In this case, code
 is generated that instantiates containers for "out" parameters inside
 the method call, passes and ``"in"`` and ``"out"`` parameters to the
-actual COM method of the object, retrives ``"out"`` parameters from
+actual COM method of the object, retrieves ``"out"`` parameters from
 their container(s) and returns them as the result.  If the method has
 exactly one ``"out"`` parameter, this is returned. If the method has
 two or more ``"out"`` parameters, a tuple of their values is returned.

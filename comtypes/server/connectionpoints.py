@@ -133,7 +133,7 @@ class ConnectableObjectMixin:
     def IConnectionPointContainer_EnumConnectionPoints(
         self, this: Any, ppEnum: c_void_p
     ) -> "hints.Hresult":
-        # according to MSDN, E_NOTIMPL is specificially disallowed
+        # according to MSDN, E_NOTIMPL is specifically disallowed
         # because, without typeinfo, there's no way for the caller to
         # find out.
         return E_NOTIMPL

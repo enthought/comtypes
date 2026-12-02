@@ -703,7 +703,7 @@ class tagVARIANT(Structure):
 
             # load typelib wrapper module
             mod = GetModule(tlib)
-            # retrive the type and create an instance
+            # retrieve the type and create an instance
             value = getattr(mod, ri.GetName())()
             # copy data into the instance
             ri.RecordCopy(self._.pvRecord, byref(value))
@@ -845,7 +845,7 @@ class _:
         return byref(VARIANT(arg))
 
     def __setitem__(self, index, value):
-        # This is to support the same sematics as a pointer instance:
+        # This is to support the same semantics as a pointer instance:
         # variant[0] = value
         self[index].value = value  # type: ignore
 

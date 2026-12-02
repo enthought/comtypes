@@ -7,7 +7,7 @@ import comtypes
 from comtypes import GUID
 from comtypes.client import CreateObject, GetModule
 
-with contextlib.redirect_stdout(None):  # supress warnings
+with contextlib.redirect_stdout(None):  # suppress warnings
     GetModule("mshtml.tlb")
 import comtypes.gen.MSHTML as mshtml
 

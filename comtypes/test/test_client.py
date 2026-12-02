@@ -78,7 +78,7 @@ class Test_GetModule(ut.TestCase):
         self.assertTrue(issubclass(mod.IStream, ISequentialStream))
 
     def test_msvidctl(self):
-        with contextlib.redirect_stdout(None):  # supress warnings
+        with contextlib.redirect_stdout(None):  # suppress warnings
             mod = comtypes.client.GetModule("msvidctl.dll")
         from comtypes.persist import IPersist
         from comtypes.typeinfo import IRecordInfo
@@ -101,7 +101,7 @@ class Test_GetModule(ut.TestCase):
         # If a CoClass is assigned where an integer should be assigned, such as in
         # the definition of an enumeration, the generation of the module will fail.
         # See also https://github.com/enthought/comtypes/issues/524
-        with contextlib.redirect_stdout(None):  # supress warnings
+        with contextlib.redirect_stdout(None):  # suppress warnings
             mshtml = comtypes.client.GetModule("mshtml.tlb")
         # When the member of an enumeration and a CoClass have the same name,
         # the defined later one is assigned to the name in the module.
@@ -354,7 +354,7 @@ class Test_Constants(ut.TestCase):
         self.assertEqual(consts.Speech_Default_Weight, sapi.Speech_Default_Weight)
 
     def test_munged_definitions(self):
-        with contextlib.redirect_stdout(None):  # supress warnings
+        with contextlib.redirect_stdout(None):  # suppress warnings
             MSVidCtlLib = comtypes.client.GetModule("msvidctl.dll")
             consts = comtypes.client.Constants("msvidctl.dll")
         # `None` is a Python3 keyword.

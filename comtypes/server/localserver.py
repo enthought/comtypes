@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 _debug = logger.debug
 
 REGCLS_SINGLEUSE = 0  # class object only generates one instance
-REGCLS_MULTIPLEUSE = 1  # same class object genereates multiple inst.
+REGCLS_MULTIPLEUSE = 1  # same class object generates multiple inst.
 REGCLS_MULTI_SEPARATE = 2  # multiple use, but separate control over each
 REGCLS_SUSPENDED = 4  # register it as suspended, will be activated
 REGCLS_SURROGATE = 8  # must be used when a surrogate process

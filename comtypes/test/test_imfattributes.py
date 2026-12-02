@@ -8,7 +8,7 @@ from comtypes import GUID
 
 class Test_IMFAttributes(ut.TestCase):
     def test_imfattributes(self):
-        with contextlib.redirect_stdout(None):  # supress warnings, see test_client.py
+        with contextlib.redirect_stdout(None):  # suppress warnings, see test_client.py
             comtypes.client.GetModule("msvidctl.dll")
         from comtypes.gen import MSVidCtlLib
 

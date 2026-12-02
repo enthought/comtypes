@@ -369,7 +369,7 @@ class TestDualNamedProperty(unittest.TestCase):
                 "CHARACTERIZATION: failure is expected; once the start-only "
                 "setter is fixed, self.obj.Stride[1] = (10, 20, 30) should "
                 "write indices 1, 2, 3 and self.obj.Stride[1, 1, 3] == (10, 20, 30)"
-                "shoud pass"
+                "should pass"
             ),
         ) as cm:
             self.obj.Stride[1] = (10, 20, 30)
