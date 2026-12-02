@@ -259,7 +259,7 @@ class RegistryEntries(abc.ABC):
     =================
     _reg_desc_ - a string
     _reg_progid_ - a string naming the progid, typically 'MyServer.MyObject.1'
-    _reg_novers_progid_ - version independend progid, typically 'MyServer.MyObject'
+    _reg_novers_progid_ - version independent progid, typically 'MyServer.MyObject'
     _reg_typelib_ - an tuple (libid, majorversion, minorversion) specifying a typelib.
     _reg_threading_ - a string specifying the threading model
 

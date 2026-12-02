@@ -1,4 +1,4 @@
-"""This module defines the funtions byref_at(cobj, offset)
+"""This module defines the functions byref_at(cobj, offset)
 and cast_field(struct, fieldname, fieldtype).
 """
 

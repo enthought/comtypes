@@ -9,7 +9,7 @@ from comtypes import COMObject, IUnknown
 from comtypes.connectionpoints import IConnectionPointContainer
 
 # generating `MSVidCtlLib` also generates `stdole`.
-with contextlib.redirect_stdout(None):  # supress warnings
+with contextlib.redirect_stdout(None):  # suppress warnings
     comtypes.client.GetModule("msvidctl.dll")
 from comtypes.gen import MSVidCtlLib as msvidctl
 from comtypes.gen import stdole

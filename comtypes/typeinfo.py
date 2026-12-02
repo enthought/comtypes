@@ -225,7 +225,7 @@ class ITypeLib(IUnknown):
     if TYPE_CHECKING:
 
         def GetTypeInfoCount(self) -> int:
-            """Return the number of type informations"""
+            """Return the number of type information"""
             ...
 
         def GetTypeInfo(self, index: int) -> "ITypeInfo":

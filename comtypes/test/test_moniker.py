@@ -43,7 +43,7 @@ from comtypes.test.monikers_helper import (
 )
 from comtypes.test.time_structs_helper import CompareFileTime
 
-with contextlib.redirect_stdout(None):  # supress warnings
+with contextlib.redirect_stdout(None):  # suppress warnings
     GetModule("msvidctl.dll")
 from comtypes.gen import MSVidCtlLib as msvidctl
 from comtypes.gen.MSVidCtlLib import (

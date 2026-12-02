@@ -25,7 +25,7 @@ class Test_DispMethods(unittest.TestCase):
     UNPACKED_CONSECUTIVE_VALS = tuple(float(i) for i in range(10))
 
     def _create_dispifc(self) -> "ComtypesCppTestSrvLib.IDispSafearrayParamTest":
-        # Explicitely ask for the dispinterface of the component.
+        # Explicitly ask for the dispinterface of the component.
         return CreateObject(
             "Comtypes.DispSafearrayParamTest",
             clsctx=CLSCTX_LOCAL_SERVER,

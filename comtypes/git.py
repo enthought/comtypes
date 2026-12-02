@@ -1,7 +1,7 @@
 """comtypes.git - access the process wide global interface table
 
 The global interface table provides a way to marshal interface pointers
-between different threading appartments.
+between different threading apartments.
 """
 
 from ctypes import POINTER

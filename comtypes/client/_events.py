@@ -348,7 +348,7 @@ COWAIT_DISPATCH_WINDOW_MESSAGES = 16
 def PumpEvents(timeout: Any) -> None:
     """This following code waits for 'timeout' seconds in the way
     required for COM, internally doing the correct things depending
-    on the COM appartment of the current thread.  It is possible to
+    on the COM apartment of the current thread.  It is possible to
     terminate the message loop by pressing CTRL+C, which will raise
     a KeyboardInterrupt.
     """

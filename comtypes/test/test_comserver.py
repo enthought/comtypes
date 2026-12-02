@@ -306,7 +306,7 @@ class PropPutRefTest(unittest.TestCase):
 
         # This calls propputref, since we assign an Object
         d.Item["object"] = s
-        # This calls propput, since we assing a Value
+        # This calls propput, since we assign a Value
         d.Item["value"] = s.name
 
         self.assertEqual(d.Item["object"], s)

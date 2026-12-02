@@ -16,7 +16,7 @@ from comtypes.viewobject import (
 )
 
 comtypes.client.GetModule("inked.dll")
-with contextlib.redirect_stdout(None):  # supress warnings
+with contextlib.redirect_stdout(None):  # suppress warnings
     comtypes.client.GetModule("mshtml.tlb")
 
 import comtypes.gen.INKEDLib as inkedlib

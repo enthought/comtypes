@@ -107,7 +107,7 @@ def _make_safearray_type(itemtype):
 
             Python lists, tuples, and array.array instances containing
             compatible item types can be passed to create
-            one-dimensional arrays.  To create multidimensional arrys,
+            one-dimensional arrays.  To create multidimensional arrays,
             numpy arrays must be passed.
             """
             if cls._vartype_ == VT_HRESULT:
