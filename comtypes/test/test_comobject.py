@@ -57,6 +57,12 @@ class Test_QueryInterface(ut.TestCase):
         self.assertEqual(dic.GetIDsOfNames("Add"), [1])
 
 
+class Test_compointer_value(ut.TestCase):
+    def test_value_returns_self(self):
+        dic = comtypes.client.CreateObject(scrrun.Dictionary, interface=IDispatch)
+        self.assertIs(dic.value, dic)
+
+
 class Test_IUnknown_QueryInterface(ut.TestCase):
     def test_e_pointer(self):
         hr = scrrun.Dictionary().IUnknown_QueryInterface(
