@@ -1,5 +1,5 @@
 import ctypes
-from typing import Any, TypeVar, cast, overload
+from typing import Any, TypeVar, overload
 
 from comtypes import GUID, COMError, IUnknown, _is_object, automation
 from comtypes import hresult as hres
@@ -22,9 +22,7 @@ ERRORS_BAD_CONTEXT = [
 @overload
 def Dispatch(obj: "_Dispatch") -> "_Dispatch": ...
 @overload
-def Dispatch(
-    obj: "ctypes._Pointer[automation.IDispatch]",
-) -> "_Dispatch | lazybind.Dispatch": ...
+def Dispatch(obj: "automation.IDispatch") -> "_Dispatch | lazybind.Dispatch": ...
 @overload
 def Dispatch(obj: _T) -> _T: ...
 def Dispatch(obj: Any) -> Any:
@@ -35,7 +33,7 @@ def Dispatch(obj: Any) -> Any:
         return obj
     if isinstance(obj, ctypes.POINTER(automation.IDispatch)):
         try:
-            tinfo = cast("automation.IDispatch", obj).GetTypeInfo(0)
+            tinfo = obj.GetTypeInfo(0)  # type: ignore
         except (OSError, COMError):
             return _Dispatch(obj)
         return lazybind.Dispatch(obj, tinfo)
