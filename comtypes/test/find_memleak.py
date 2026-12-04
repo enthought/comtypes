@@ -50,7 +50,7 @@ class PROCESS_MEMORY_COUNTERS(Structure):
         self.cb = sizeof(self)
 
     def dump(self):
-        for n, _ in self._fields_[2:]:
+        for n, *_ in self._fields_[2:]:
             print(n, getattr(self, n) / 1e6)
 
 
