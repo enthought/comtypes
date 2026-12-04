@@ -290,10 +290,10 @@ class _compointer_base(c_void_p, metaclass=_compointer_meta):
         return hash(super().value)
 
     # redefine the .value property; return the object itself.
-    def __get_value(self) -> "hints.Self":
+    @property
+    def value(self) -> "hints.Self":
+        """Return self."""
         return self
-
-    value = property(__get_value, doc="""Return self.""")
 
     def __repr__(self) -> str:
         ptr = super().value
