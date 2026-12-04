@@ -80,6 +80,7 @@ ignore = ["E402"]
 # tests
 "comtypes/test/setup.py" = ["F401"]
 "comtypes/test/test_agilent.py" = ["F401", "F841"]
+"comtypes/test/test_client.py" = ["F401"]
 "comtypes/test/test_server.py" = ["F401", "F841"]
 "comtypes/test/test_subinterface.py" = ["E401", "F401", "F403", "F405"]
 "comtypes/test/test_urlhistory.py" = ["E401", "F401", "F403", "F405", "F841"]
