@@ -445,7 +445,35 @@ class ITypeComp(IUnknown):
             vd = _deref_with_release(bindptr.lpvardesc, ti.ReleaseVarDesc)
             return "variable", vd
         elif kind == DESCKIND_TYPECOMP:
-            return "type", bindptr.lptcomp
+            # `ITypeComp::Bind` transfers a reference to the `ITypeComp`
+            # stored in `bindptr.lptcomp`.  We must release it exactly once
+            # and must NOT `AddRef` it.
+            #
+            # The intuitive implementation would be:
+            # ```python
+            # return "type", bindptr.lptcomp
+            # ```
+            #
+            # However, `bindptr.lptcomp` is a `ctypes` view into the local
+            # `bindptr` buffer, NOT a detached owning pointer, so releasing
+            # the transferred reference would depend on the view's
+            # destructor behavior.  That is fragile:
+            # - If the view does NOT release the reference, the transferred
+            #   reference leaks.
+            # - If the view DOES release it, and we also build a detached
+            #   owning pointer, the reference is released twice and the
+            #   object is left dangling.
+            #
+            # This implementation instead reads the raw pointer directly
+            # from the `bindptr` buffer and builds a detached owning pointer
+            # from it, without creating a `POINTER(ITypeComp)` view.  When
+            # that pointer is dropped, its `__del__` calls the interface's
+            # `Release`, releasing the transferred reference exactly once,
+            # independent of how pointer views behave.
+            return "type", ctypes.cast(
+                ctypes.c_void_p.from_buffer(bindptr, tagBINDPTR.lptcomp.offset),
+                POINTER(ITypeComp),
+            )
         elif kind == DESCKIND_IMPLICITAPPOBJ:
             # `DESCKIND_IMPLICITAPPOBJ` is rare; mainly for Office Application.
             # It indicates a global application object (`TYPEFLAG_FAPPOBJECT`).
