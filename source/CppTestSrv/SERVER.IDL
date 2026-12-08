@@ -28,6 +28,19 @@ struct StructOutRecordTest {
 	IUnknown* unk ;
 } StructOutRecordTest ;
 
+// Record with fixed-size array members of one, two and three dimensions,
+// used to test that every dimension is generated, in declaration order.
+// Each dimension has a different length, so that a missing or swapped
+// dimension changes the generated types.
+// If a new test would require other fields do NOT modify this structure but
+// add a new structure instead.
+typedef [uuid(21E6AC19-89C5-45FB-9761-44F715E2A4D9)]
+struct StructCArrayStructFieldTest {
+	LONG values1d[5] ;
+	DOUBLE values2d[4][3] ;
+	SHORT values3d[2][3][4] ;
+} StructCArrayStructFieldTest ;
+
 
 // Interface IDualRecordParamTest
 [
@@ -179,6 +192,25 @@ interface IOutRecordTest : IUnknown
 	HRESULT FailGetRecord([out] StructOutRecordTest* rec);
 	HRESULT GetLiveSentinelCount([out, retval] LONG* count);
 	HRESULT GetSentinel([out, retval] IUnknown** sentinel);
+} ;
+
+
+// Interface ICArrayStructFieldTest
+// A vtable-only (non-dual) interface that passes a record with fixed-size
+// array members in both directions.
+[
+	object,
+	uuid(6A7F4A4D-422C-41E5-844F-DE075E5ABC68),
+	oleautomation
+]
+interface ICArrayStructFieldTest : IUnknown
+{
+	// Fills every element with a value derived from its indices:
+	// values1d[i] = 100 + i, values2d[i][j] = i * 10 + j + 0.5,
+	// values3d[i][j][k] = -(i * 100 + j * 10 + k).
+	HRESULT GetRecord([out] StructCArrayStructFieldTest* rec);
+	// Returns VARIANT_TRUE if every element holds the value GetRecord writes.
+	HRESULT VerifyRecord([in] StructCArrayStructFieldTest* rec, [out, retval] VARIANT_BOOL* result);
 } ;
 
 
@@ -633,5 +665,16 @@ library ComtypesCppTestSrvLib
 	coclass CoOutRecordTest
 	{
 		[default] interface IOutRecordTest ;
+	} ;
+
+	// CoCArrayStructFieldTest
+	// Component that implements the fixed-size array record tests.
+	[
+		uuid(7410F659-3B58-4C2C-A37A-8CED7709BF39),
+		helpstring("Fixed-size array record test component.")
+	]
+	coclass CoCArrayStructFieldTest
+	{
+		[default] interface ICArrayStructFieldTest ;
 	} ;
 } ;
