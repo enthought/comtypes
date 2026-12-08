@@ -73,6 +73,14 @@ class LP_SAFEARRAY(ctypes._Pointer[tagSAFEARRAY], Generic[_CT]):
     @overload
     @classmethod
     def create(cls, value: Sequence[_CT], extra: Any = ...) -> LP_SAFEARRAY[_CT]: ...
+    @classmethod
+    def create_rectangular(
+        cls,
+        value: Sequence[Any]
+        | Sequence[Sequence[Any]]
+        | Sequence[Sequence[Sequence[Any]]],
+        extra: Any = ...,
+    ) -> LP_SAFEARRAY[Any]: ...
     @overload
     def unpack(
         self: LP_SAFEARRAY[ctypes._Pointer[_T_IUnknown]],
