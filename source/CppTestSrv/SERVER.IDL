@@ -35,11 +35,11 @@ struct StructOutRecordTest {
 // If a new test would require other fields do NOT modify this structure but
 // add a new structure instead.
 typedef [uuid(21E6AC19-89C5-45FB-9761-44F715E2A4D9)]
-struct StructCArrayTest {
+struct StructCArrayStructFieldTest {
 	LONG values1d[5] ;
 	DOUBLE values2d[4][3] ;
 	SHORT values3d[2][3][4] ;
-} StructCArrayTest ;
+} StructCArrayStructFieldTest ;
 
 
 // Interface IDualRecordParamTest
@@ -195,7 +195,7 @@ interface IOutRecordTest : IUnknown
 } ;
 
 
-// Interface ICArrayTest
+// Interface ICArrayStructFieldTest
 // A vtable-only (non-dual) interface that passes a record with fixed-size
 // array members in both directions.
 [
@@ -203,14 +203,14 @@ interface IOutRecordTest : IUnknown
 	uuid(6A7F4A4D-422C-41E5-844F-DE075E5ABC68),
 	oleautomation
 ]
-interface ICArrayTest : IUnknown
+interface ICArrayStructFieldTest : IUnknown
 {
 	// Fills every element with a value derived from its indices:
 	// values1d[i] = 100 + i, values2d[i][j] = i * 10 + j + 0.5,
 	// values3d[i][j][k] = -(i * 100 + j * 10 + k).
-	HRESULT GetRecord([out] StructCArrayTest* rec);
+	HRESULT GetRecord([out] StructCArrayStructFieldTest* rec);
 	// Returns VARIANT_TRUE if every element holds the value GetRecord writes.
-	HRESULT VerifyRecord([in] StructCArrayTest* rec, [out, retval] VARIANT_BOOL* result);
+	HRESULT VerifyRecord([in] StructCArrayStructFieldTest* rec, [out, retval] VARIANT_BOOL* result);
 } ;
 
 
@@ -667,14 +667,14 @@ library ComtypesCppTestSrvLib
 		[default] interface IOutRecordTest ;
 	} ;
 
-	// CoCArrayTest
+	// CoCArrayStructFieldTest
 	// Component that implements the fixed-size array record tests.
 	[
 		uuid(7410F659-3B58-4C2C-A37A-8CED7709BF39),
 		helpstring("Fixed-size array record test component.")
 	]
-	coclass CoCArrayTest
+	coclass CoCArrayStructFieldTest
 	{
-		[default] interface ICArrayTest ;
+		[default] interface ICArrayStructFieldTest ;
 	} ;
 } ;

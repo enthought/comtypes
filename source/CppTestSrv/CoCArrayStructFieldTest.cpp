@@ -1,7 +1,7 @@
 /*
- * CoCArrayTest.cpp - Component for fixed-size array record tests
+ * CoCArrayStructFieldTest.cpp - Component for fixed-size array record tests
  *
- * See CoCArrayTest.h for the purpose of this test double.
+ * See CoCArrayStructFieldTest.h for the purpose of this test double.
  */
 
 #include <objbase.h>
@@ -11,12 +11,12 @@
 #include "Util.h"
 #include "CUnknown.h"
 #include "CFactory.h" // Needed for module handle
-#include "CoCArrayTest.h"
+#include "CoCArrayStructFieldTest.h"
 
 static inline void trace(const char* msg)
-	{ Util::Trace("CoCArrayTest", msg, S_OK); }
+	{ Util::Trace("CoCArrayStructFieldTest", msg, S_OK); }
 
-// Array lengths, as declared for StructCArrayTest in SERVER.IDL.
+// Array lengths, as declared for StructCArrayStructFieldTest in SERVER.IDL.
 static const int DIM1D = 5;
 static const int DIM2D_0 = 4, DIM2D_1 = 3;
 static const int DIM3D_0 = 2, DIM3D_1 = 3, DIM3D_2 = 4;
@@ -31,22 +31,22 @@ static inline SHORT Value3d(int i, int j, int k)
 
 ///////////////////////////////////////////////////////////
 //
-// CCArrayTest - Implementation
+// CCArrayStructFieldTest - Implementation
 //
 
-CCArrayTest::CCArrayTest(IUnknown* pUnknownOuter)
+CCArrayStructFieldTest::CCArrayStructFieldTest(IUnknown* pUnknownOuter)
 	: CUnknown(pUnknownOuter)
 {
 	// Empty
 }
 
-CCArrayTest::~CCArrayTest()
+CCArrayStructFieldTest::~CCArrayStructFieldTest()
 {
 	trace("Destroy self.");
 }
 
-HRESULT CCArrayTest::CreateInstance(IUnknown* pUnknownOuter,
-                                    CUnknown** ppNewComponent)
+HRESULT CCArrayStructFieldTest::CreateInstance(IUnknown* pUnknownOuter,
+                                               CUnknown** ppNewComponent)
 {
 	if (pUnknownOuter != NULL)
 	{
@@ -54,21 +54,21 @@ HRESULT CCArrayTest::CreateInstance(IUnknown* pUnknownOuter,
 		return CLASS_E_NOAGGREGATION;
 	}
 
-	*ppNewComponent = new CCArrayTest(pUnknownOuter);
+	*ppNewComponent = new CCArrayStructFieldTest(pUnknownOuter);
 	return S_OK;
 }
 
-HRESULT __stdcall CCArrayTest::NondelegatingQueryInterface(const IID& iid,
-                                                           void** ppv)
+HRESULT __stdcall CCArrayStructFieldTest::NondelegatingQueryInterface(
+	const IID& iid, void** ppv)
 {
-	if (iid == IID_ICArrayTest)
+	if (iid == IID_ICArrayStructFieldTest)
 	{
-		return FinishQI(static_cast<ICArrayTest*>(this), ppv);
+		return FinishQI(static_cast<ICArrayStructFieldTest*>(this), ppv);
 	}
 	return CUnknown::NondelegatingQueryInterface(iid, ppv);
 }
 
-HRESULT CCArrayTest::Init()
+HRESULT CCArrayStructFieldTest::Init()
 {
 	// This interface is not a dual interface, so no type information is
 	// needed.
@@ -77,17 +77,17 @@ HRESULT CCArrayTest::Init()
 
 ///////////////////////////////////////////////////////////
 //
-// Interface ICArrayTest - Implementation
+// Interface ICArrayStructFieldTest - Implementation
 //
 
-HRESULT __stdcall CCArrayTest::GetRecord(StructCArrayTest* rec)
+HRESULT __stdcall CCArrayStructFieldTest::GetRecord(StructCArrayStructFieldTest* rec)
 {
 	trace("GetRecord called");
 	if (rec == NULL)
 	{
 		return E_POINTER;
 	}
-	memset(rec, 0, sizeof(StructCArrayTest));
+	memset(rec, 0, sizeof(StructCArrayStructFieldTest));
 
 	for (int i = 0; i < DIM1D; ++i)
 	{
@@ -113,8 +113,8 @@ HRESULT __stdcall CCArrayTest::GetRecord(StructCArrayTest* rec)
 	return S_OK;
 }
 
-HRESULT __stdcall CCArrayTest::VerifyRecord(StructCArrayTest* rec,
-                                            VARIANT_BOOL* result)
+HRESULT __stdcall CCArrayStructFieldTest::VerifyRecord(
+	StructCArrayStructFieldTest* rec, VARIANT_BOOL* result)
 {
 	trace("VerifyRecord called");
 	if (rec == NULL || result == NULL)

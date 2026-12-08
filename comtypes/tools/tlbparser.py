@@ -173,9 +173,8 @@ class Parser:
             typ = self.make_type(arraydesc.tdescElem, tinfo)
             # `rgbounds` is declared as `SAFEARRAYBOUND * 1`, but it holds
             # `cDims` entries, so read them through a pointer to its memory.
-            rgbounds_field = getattr(typeinfo.tagARRAYDESC, "rgbounds")
             bounds = cast(
-                addressof(arraydesc) + rgbounds_field.offset,
+                addressof(arraydesc) + typeinfo.tagARRAYDESC.rgbounds.offset,
                 POINTER(typeinfo.SAFEARRAYBOUND),
             )
             # The bounds are in declaration order (`m[4][3]` -> 4, 3).  Wrap
