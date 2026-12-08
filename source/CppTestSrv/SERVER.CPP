@@ -20,6 +20,7 @@
 #include "CoCoClassParamTest.h"
 #include "CoComtypesDispPutRefTest.h"
 #include "CoOutRecordTest.h"
+#include "CoCArrayTest.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -116,6 +117,12 @@ CFactoryData g_FactoryDataArray[] =
 		L"[out] record ownership test component",
 		L"Comtypes.OutRecordTest.1",
 		L"Comtypes.OutRecordTest",
+		&LIBID_ComtypesCppTestSrvLib,
+		NULL, 0},
+	{&CLSID_CoCArrayTest, CCArrayTest::CreateInstance,
+		L"Fixed-size array record test component",
+		L"Comtypes.CArrayTest.1",
+		L"Comtypes.CArrayTest",
 		&LIBID_ComtypesCppTestSrvLib,
 		NULL, 0}
 } ;
