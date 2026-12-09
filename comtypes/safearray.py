@@ -653,14 +653,18 @@ def get_nested_shape(obj: Any) -> tuple[int, ...] | None:
     stack = [(obj, 0)]
     while stack:
         node, depth = stack.pop()
-        if depth == ndim:
-            # Expected leaf position. If it's a container, depth mismatch.
-            if isinstance(node, (list, tuple)):
-                return None
+        # Every node popped here is expected to be a container of the
+        # right length for its depth.
+        if not isinstance(node, (list, tuple)) or len(node) != shape[depth]:
+            return None
+        if depth == ndim - 1:
+            # This is the deepest container level, so its children sit at
+            # depth ndim and must be leaves.  Check them here instead of
+            # pushing them onto the stack.
+            for child in node:
+                if isinstance(child, (list, tuple)):
+                    return None
         else:
-            # Expected container position. Check type and length.
-            if not isinstance(node, (list, tuple)) or len(node) != shape[depth]:
-                return None
             stack.extend((child, depth + 1) for child in node)
     return tuple(shape)
 
