@@ -605,9 +605,9 @@ class tagVARIANT(Structure):
                 self._.pRecInfo = ri
                 self._.pvRecord = cast(value, c_void_p)
             elif isinstance(ref, _safearray.tagSAFEARRAY):
-                obj = _midlSAFEARRAY(value._itemtype_).create(value.unpack())
+                obj = _safearray.SafeArrayCopy(value)
                 memmove(byref(self._), byref(obj), sizeof(obj))
-                self.vt = VT_ARRAY | obj._vartype_
+                self.vt = VT_ARRAY | _safearray.SafeArrayGetVartype(value)
             elif isinstance(ref, _Pointer) and isinstance(
                 ref.contents, _safearray.tagSAFEARRAY
             ):

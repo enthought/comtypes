@@ -1,13 +1,16 @@
 import decimal
 import unittest
-from ctypes import HRESULT, POINTER, c_int, pointer
+from ctypes import HRESULT, POINTER, c_double, c_int, c_long, cast, pointer
+from typing import NamedTuple
 
 import comtypes
 import comtypes.safearray
 import comtypes.typeinfo
 from comtypes import CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER
-from comtypes.automation import tagCY, tagDEC
+from comtypes._safearray import SafeArrayGetDim, tagSAFEARRAY
+from comtypes.automation import VARIANT, _midlSAFEARRAY, tagCY, tagDEC
 from comtypes.client import CreateObject, GetModule
+from comtypes.test.find_memleak import find_memleak
 
 GetModule("UIAutomationCore.dll")
 from comtypes.gen.UIAutomationClient import CUIAutomation, IUIAutomation
@@ -128,6 +131,231 @@ class Test_midlSAFEARRAY_create(unittest.TestCase):
         (unpacked,) = sa.unpack()
         self.assertIsInstance(unpacked, decimal.Decimal)
         self.assertEqual(unpacked, decimal.Decimal("3.14"))
+
+
+class Row(NamedTuple):
+    a: int
+    b: int
+
+
+class Test_midlSAFEARRAY_create_rectangular(unittest.TestCase):
+    def test_1d_array(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([1, 2, 3, 4, 5])
+        result = sa.unpack()
+        self.assertEqual(result, (1, 2, 3, 4, 5))
+        self.assertEqual(SafeArrayGetDim(sa), 1)
+
+    def test_1d_tuple(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular((1, 2, 3))
+        result = sa.unpack()
+        self.assertEqual(result, (1, 2, 3))
+        self.assertEqual(SafeArrayGetDim(sa), 1)
+
+    def test_2d_array(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        value = [[1, 2, 3], [4, 5, 6]]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, ((1, 2, 3), (4, 5, 6)))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_2d_non_square(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        # 3 rows, 2 columns
+        value = [[1, 2], [3, 4], [5, 6]]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, ((1, 2), (3, 4), (5, 6)))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_2d_non_square_transposed(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        # 2 rows, 3 columns
+        value = [[1, 2, 3], [4, 5, 6]]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, ((1, 2, 3), (4, 5, 6)))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_3d_array(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        value = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, (((1, 2), (3, 4)), ((5, 6), (7, 8))))
+        self.assertEqual(SafeArrayGetDim(sa), 3)
+
+    def test_3d_non_cubic(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        # Create a 2x3x4 array with unique values: value[i][j][k] = i*100 + j*10 + k
+        value = []
+        for i in range(2):
+            plane = []
+            for j in range(3):
+                row = []
+                for k in range(4):
+                    row.append(i * 100 + j * 10 + k)
+                plane.append(row)
+            value.append(plane)
+
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+
+        # Verify each element by index
+        for i in range(2):
+            for j in range(3):
+                for k in range(4):
+                    expected = i * 100 + j * 10 + k
+                    self.assertEqual(
+                        result[i][j][k],
+                        expected,
+                        f"Mismatch at [{i}][{j}][{k}]: expected {expected}, got {result[i][j][k]}",
+                    )
+        self.assertEqual(SafeArrayGetDim(sa), 3)
+
+    def test_empty_1d(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([])
+        result = sa.unpack()
+        self.assertEqual(result, ())
+        self.assertEqual(SafeArrayGetDim(sa), 1)
+
+    def test_empty_2d_outer(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([])
+        # Actually this is 1D empty. For 2D empty outer, we need [[]]
+        # But [[]] has shape (1, 0). Let's test that.
+        sa = sa_type.create_rectangular([[]])
+        result = sa.unpack()
+        self.assertEqual(result, ((),))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_empty_2d_inner(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([[], []])
+        result = sa.unpack()
+        self.assertEqual(result, ((), ()))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_list_tuple_mixed(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        value = [(1, 2), [3, 4], (5, 6)]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, ((1, 2), (3, 4), (5, 6)))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_variant_type(self):
+        sa_type = _midlSAFEARRAY(VARIANT)
+        value = [[1, "two", 3.0], [4, "five", 6.0]]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, ((1, "two", 3.0), (4, "five", 6.0)))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_c_double_type(self):
+        sa_type = _midlSAFEARRAY(c_double)
+        value = [[1.5, 2.5], [3.5, 4.5]]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, ((1.5, 2.5), (3.5, 4.5)))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_namedtuple_as_container(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        # Row is a namedtuple with fields a, b - treated as container
+        value = [Row(1, 2), Row(3, 4), Row(5, 6)]
+        sa = sa_type.create_rectangular(value)
+        result = sa.unpack()
+        self.assertEqual(result, ((1, 2), (3, 4), (5, 6)))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_jagged_raises_value_error(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        with self.assertRaises(ValueError) as cm:
+            sa_type.create_rectangular([[1, 2], [3]])
+        self.assertIn("Jagged", str(cm.exception))
+
+    def test_scalar_raises_value_error(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        with self.assertRaises(ValueError) as cm:
+            sa_type.create_rectangular(42)  # type: ignore
+        self.assertIn("Scalar", str(cm.exception))
+
+    def test_string_raises_value_error(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        with self.assertRaises(ValueError) as cm:
+            sa_type.create_rectangular("abc")
+        self.assertIn("Scalar", str(cm.exception))
+
+    def test_hresult_raises_type_error(self):
+        from comtypes import HRESULT
+
+        sa_type = _midlSAFEARRAY(HRESULT)
+        with self.assertRaises(TypeError) as cm:
+            sa_type.create_rectangular([HRESULT(1)])
+        self.assertIn("VT_HRESULT", str(cm.exception))
+
+    def test_roundtrip_unpack(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        original = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+        sa = sa_type.create_rectangular(original)
+        result = sa.unpack()
+        self.assertEqual(result, tuple(tuple(row) for row in original))
+        self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_roundtrip_3d(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        original = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]
+        sa = sa_type.create_rectangular(original)
+        result = sa.unpack()
+        self.assertEqual(result, (((1, 2), (3, 4)), ((5, 6), (7, 8))))
+        self.assertEqual(SafeArrayGetDim(sa), 3)
+
+    # Wrapping Variant
+    def _dim_of_variant(self, variant):
+        # `variant._.pparray` holds the SAFEARRAY pointer stored in the union.
+        return SafeArrayGetDim(cast(variant._.pparray, POINTER(tagSAFEARRAY)))
+
+    def test_2d_variant_keeps_two_dimensions(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([[1, 2, 3], [4, 5, 6]])
+        variant = VARIANT(sa)
+        self.assertEqual(self._dim_of_variant(variant), 2)
+        self.assertEqual(variant.value, ((1, 2, 3), (4, 5, 6)))
+
+    def test_3d_variant_keeps_three_dimensions(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
+        variant = VARIANT(sa)
+        self.assertEqual(self._dim_of_variant(variant), 3)
+        self.assertEqual(variant.value, (((1, 2), (3, 4)), ((5, 6), (7, 8))))
+
+    def test_2d_variant_value_is_rectangular(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([[1, 2, 3], [4, 5, 6]])
+        variant = VARIANT(sa)
+        self.assertEqual(self._dim_of_variant(variant), 2)
+        self.assertEqual(variant.value, ((1, 2, 3), (4, 5, 6)))
+
+    def test_3d_variant_value_is_rectangular(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
+        variant = VARIANT(sa)
+        self.assertEqual(self._dim_of_variant(variant), 3)
+        self.assertEqual(variant.value, (((1, 2), (3, 4)), ((5, 6), (7, 8))))
+
+    def test_no_leak(self):
+        sa_type = _midlSAFEARRAY(c_long)
+
+        def func():
+            sa = sa_type.create_rectangular([[1, 2, 3], [4, 5, 6]])
+            VARIANT(sa)
+
+        bytes = find_memleak(func, target="mallocspy")
+        self.assertFalse(bytes, "Leaks %d bytes" % bytes)
 
 
 if __name__ == "__main__":

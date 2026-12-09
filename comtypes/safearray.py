@@ -2,7 +2,7 @@ import array
 import threading
 from collections.abc import Sequence
 from ctypes import POINTER, Structure, byref, c_long, cast, memmove, pointer, sizeof
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import comtypes
 from comtypes import IUnknown, _safearray, com_interface_registry
@@ -152,6 +152,110 @@ def _make_safearray_type(itemtype):
                 else:
                     for index, item in enumerate(value):
                         ptr[index] = item
+            finally:
+                _safearray.SafeArrayUnaccessData(pa)
+            return pa
+
+        @classmethod
+        def create_rectangular(cls, value, extra=extra):
+            """Create a rectangular (non-jagged) multidimensional SAFEARRAY from
+            a nested list/tuple.
+
+            The nesting depth determines the number of dimensions. All inner
+            sequences at the same depth must have the same length. Only list
+            and tuple are treated as containers.
+
+            Args:
+                value: Nested list/tuple with rectangular shape.
+                extra: Optional IRecordInfo for VT_RECORD, or interface GUID
+                    pointer for VT_UNKNOWN/VT_DISPATCH.
+
+            Returns:
+                POINTER(SAFEARRAY_...) instance.
+
+            Raises:
+                ValueError: If value is not a list/tuple, or if the nesting
+                    is jagged (inner sequences have different lengths or depths).
+                TypeError: If VT_RECORD is used without IRecordInfo.
+                MemoryError: If SafeArrayCreateEx fails.
+            """
+            if cls._vartype_ == VT_HRESULT:
+                raise TypeError("Cannot create SAFEARRAY type VT_HRESULT.")
+            # Validate shape and get dimensions
+            shape = get_nested_shape(value)
+            if shape is None:
+                raise ValueError(
+                    "Jagged array detected. Use create() for jagged arrays "
+                    "(VT_ARRAY of VT_VARIANT of VT_ARRAY...)."
+                )
+            if not shape:
+                raise ValueError(
+                    "Scalar value provided. create_rectangular() requires a "
+                    "list or tuple (at least 1-dimensional)."
+                )
+            ndim = len(shape)
+            # Build SAFEARRAYBOUND array
+            rgsa = (_safearray.SAFEARRAYBOUND * ndim)()
+            for i, d in enumerate(shape):
+                rgsa[i].cElements = d
+                rgsa[i].lBound = 0
+            # Create the SAFEARRAY
+            pa = _safearray.SafeArrayCreateEx(cls._vartype_, ndim, rgsa, extra)
+            if not pa:
+                if cls._vartype_ == VT_RECORD and extra is None:
+                    raise TypeError(
+                        "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
+                    )
+                raise MemoryError()
+            pa = cast(pa, cls)
+            # Mark the SAFEARRAY as needing to be freed when the Python object
+            # is garbage collected. This ensures proper cleanup if the caller
+            # doesn't explicitly destroy the array.
+            pa._needsfree = True
+            # Fill the data - SAFEARRAY uses column-major (Fortran) order.
+            # The first dimension (rgsa[0]) varies fastest in memory.
+            # Our nested list has the outermost index first, so we need to
+            # compute the flat index accordingly.
+            #
+            # Memory layout mapping:
+            # - rgsa[0] (fastest varying) corresponds to the innermost list index
+            #   (e.g., value[r][c] -> c is rgsa[0], r is rgsa[1]).
+            # - For a 2D array value[row][col], the SAFEARRAY has:
+            #     rgsa[0].cElements = number of columns
+            #     rgsa[1].cElements = number of rows
+            # - When passed to Excel Range.Value, value[row][col] maps to
+            #   row `row` (1-based) and column `col` (1-based) in the worksheet.
+            ptr = POINTER(cls._itemtype_)()
+            _safearray.SafeArrayAccessData(pa, byref(ptr))
+            try:
+                # Pre-compute strides for column-major order
+                # stride[i] = product of shape[0] * shape[1] * ... * shape[i-1]
+                strides = [1] * ndim
+                for i in range(1, ndim):
+                    strides[i] = strides[i - 1] * shape[i - 1]
+                # Iterate through all elements using a stack
+                # Each stack entry: (node, depth, indices_so_far)
+                stack = [(value, 0, [])]
+                while stack:
+                    node, depth, indices = stack.pop()
+                    if depth == ndim:
+                        # Leaf node - compute flat index and store
+                        flat_index = sum(indices[i] * strides[i] for i in range(ndim))
+                        ptr[flat_index] = node
+                    else:
+                        # Container - push children in reverse order so they're
+                        # processed in the correct order (not strictly necessary
+                        # for correctness, but more intuitive)
+                        for i in range(shape[depth] - 1, -1, -1):
+                            child = node[i]
+                            stack.append((child, depth + 1, indices + [i]))
+            except Exception:
+                # If an error occurs while filling the array data, destroy the
+                # SAFEARRAY to avoid leaking the allocated memory. The array was
+                # marked with _needsfree=True, but since we're raising an
+                # exception, the Python object won't be properly finalized.
+                _safearray.SafeArrayDestroy(pa)
+                raise
             finally:
                 _safearray.SafeArrayUnaccessData(pa)
             return pa
@@ -477,6 +581,47 @@ def _datetime64_ndarray_to_variant_array(value):
     varr["vt"] = VT_DATE
     varr["_"]["VT_R8"].flat = value.flat
     return varr
+
+
+# `SAFEARRAY.cDims` is a USHORT, so a SAFEARRAY can have at most 65535D.
+_MAX_SAFEARRAY_DIMS = 65535
+
+
+def get_nested_shape(obj: Any) -> tuple[int, ...] | None:
+    """Return the shape of a nested list/tuple if it is rectangular (non-jagged).
+    Only list and tuple are treated as containers.
+
+    Returns:
+        tuple of dimension sizes if rectangular, None if jagged.
+        A scalar (non-list/tuple) returns an empty tuple ().
+    """
+    # 1. Walk down the first element to determine the expected shape.
+    shape: list[int] = []
+    node = obj
+    while isinstance(node, (list, tuple)):
+        if len(shape) >= _MAX_SAFEARRAY_DIMS:
+            # Too deep to be a valid SAFEARRAY.  This also stops a
+            # self-referential container from looping forever.
+            return None
+        shape.append(len(node))
+        if not node:  # empty container - stop here
+            break
+        node = node[0]
+    ndim = len(shape)
+    # 2. Verify all nodes match the expected shape (iterative, no recursion).
+    stack = [(obj, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth == ndim:
+            # Expected leaf position. If it's a container, depth mismatch.
+            if isinstance(node, (list, tuple)):
+                return None
+        else:
+            # Expected container position. Check type and length.
+            if not isinstance(node, (list, tuple)) or len(node) != shape[depth]:
+                return None
+            stack.extend((child, depth + 1) for child in node)
+    return tuple(shape)
 
 
 # Load after defining _midlSAFEARRAY; _automation uses this factory at runtime.
