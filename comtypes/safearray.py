@@ -9,6 +9,7 @@ from comtypes import IUnknown, _safearray, com_interface_registry
 from comtypes.patcher import Patch
 
 if TYPE_CHECKING:
+    from ctypes import Array, _Pointer
     from typing import TypeVar
 
     from comtypes import hints  # type: ignore
@@ -130,14 +131,7 @@ def _make_safearray_type(itemtype):
 
             # XXX How to specify the lbound (3. parameter to CreateVectorEx)?
             # XXX How to write tests for lbound != 0?
-            pa = _safearray.SafeArrayCreateVectorEx(cls._vartype_, 0, len(value), extra)
-            if not pa:
-                if cls._vartype_ == VT_RECORD and extra is None:
-                    raise TypeError(
-                        "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
-                    )
-                # Hm, there may be other reasons why the creation fails...
-                raise MemoryError()
+            pa = SafeArrayCreateVectorEx(cls._vartype_, 0, len(value), extra)
             # We now have a POINTER(tagSAFEARRAY) instance which we must cast
             # to the correct type:
             pa = cast(pa, cls)
@@ -200,13 +194,7 @@ def _make_safearray_type(itemtype):
                 rgsa[i].cElements = d
                 rgsa[i].lBound = 0
             # Create the SAFEARRAY
-            pa = _safearray.SafeArrayCreateEx(cls._vartype_, ndim, rgsa, extra)
-            if not pa:
-                if cls._vartype_ == VT_RECORD and extra is None:
-                    raise TypeError(
-                        "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
-                    )
-                raise MemoryError()
+            pa = SafeArrayCreateEx(cls._vartype_, ndim, rgsa, extra)
             pa = cast(pa, cls)
             # Mark the SAFEARRAY as needing to be freed when the Python object
             # is garbage collected. This ensures proper cleanup if the caller
@@ -288,14 +276,7 @@ def _make_safearray_type(itemtype):
                 nitems *= d
                 rgsa[i].cElements = d
                 rgsa[i].lBound = lBound
-            pa = _safearray.SafeArrayCreateEx(cls._vartype_, value.ndim, rgsa, extra)
-            if not pa:
-                if cls._vartype_ == VT_RECORD and extra is None:
-                    raise TypeError(
-                        "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
-                    )
-                # Hm, there may be other reasons why the creation fails...
-                raise MemoryError()
+            pa = SafeArrayCreateEx(cls._vartype_, value.ndim, rgsa, extra)
             # We now have a POINTER(tagSAFEARRAY) instance which we must cast
             # to the correct type:
             pa = cast(pa, cls)
@@ -581,6 +562,55 @@ def _datetime64_ndarray_to_variant_array(value):
     varr["vt"] = VT_DATE
     varr["_"]["VT_R8"].flat = value.flat
     return varr
+
+
+def SafeArrayCreateEx(
+    vt: int,
+    cDims: int,
+    rgsabound: "Array[_safearray.SAFEARRAYBOUND]",
+    pvExtra: Any,
+) -> "_Pointer[_safearray.SAFEARRAY]":
+    """Creates and returns a safe array descriptor from the specified `VARTYPE`,
+    number of dimensions and bounds.
+
+    This is a validated wrapper around the low-level function, which may
+    return NULL on failure. The NULL result is checked and converted to an
+    appropriate Python exception.
+
+    https://learn.microsoft.com/en-us/windows/win32/api/oleauto/nf-oleauto-safearraycreateex
+    """
+    psa = _safearray.SafeArrayCreateEx(vt, cDims, rgsabound, pvExtra)
+    if not psa:
+        if vt == VT_RECORD and not pvExtra:
+            raise TypeError(
+                "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
+            )
+        # Hm, there may be other reasons why the creation fails...
+        raise MemoryError("SafeArrayCreateEx returned NULL.")
+    return psa
+
+
+def SafeArrayCreateVectorEx(
+    vt: int, lLbound: int, cElements: int, pvExtra: Any
+) -> "_Pointer[_safearray.SAFEARRAY]":
+    """Creates and returns a one-dimensional safe array of the specified
+    `VARTYPE` and bounds.
+
+    This is a validated wrapper around the low-level function, which may
+    return NULL on failure. The NULL result is checked and converted to an
+    appropriate Python exception.
+
+    https://learn.microsoft.com/en-us/windows/win32/api/oleauto/nf-oleauto-safearraycreatevectorex
+    """
+    psa = _safearray.SafeArrayCreateVectorEx(vt, lLbound, cElements, pvExtra)
+    if not psa:
+        if vt == VT_RECORD and not pvExtra:
+            raise TypeError(
+                "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
+            )
+        # Hm, there may be other reasons why the creation fails...
+        raise MemoryError("SafeArrayCreateVectorEx returned NULL.")
+    return psa
 
 
 # `SAFEARRAY.cDims` is a USHORT, so a SAFEARRAY can have at most 65535D.
