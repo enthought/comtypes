@@ -1,4 +1,5 @@
 import array
+import itertools
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -205,27 +206,14 @@ def _make_safearray_type(itemtype):
             with cls._create_locked(
                 SafeArrayCreateEx, cls._vartype_, ndim, rgsa, extra
             ) as (self, ptr):
-                # Pre-compute strides for column-major order
-                # stride[i] = product of shape[0] * shape[1] * ... * shape[i-1]
-                strides = [1] * ndim
-                for i in range(1, ndim):
-                    strides[i] = strides[i - 1] * shape[i - 1]
-                # Iterate through all elements using a stack
-                # Each stack entry: (node, depth, indices_so_far)
-                stack = [(value, 0, [])]
-                while stack:
-                    node, depth, indices = stack.pop()
-                    if depth == ndim:
-                        # Leaf node - compute flat index and store
-                        flat_index = sum(indices[i] * strides[i] for i in range(ndim))
-                        ptr[flat_index] = node
-                    else:
-                        # Container - push children in reverse order so they're
-                        # processed in the correct order (not strictly necessary
-                        # for correctness, but more intuitive)
-                        for i in range(shape[depth] - 1, -1, -1):
-                            child = node[i]
-                            stack.append((child, depth + 1, indices + [i]))
+                # Reverse the dimensions so the first index varies fastest.
+                for flat_index, indices in enumerate(
+                    itertools.product(*(range(size) for size in reversed(shape)))
+                ):
+                    node = value
+                    for index in reversed(indices):
+                        node = node[index]
+                    ptr[flat_index] = node
             # The returned array owns itself: destroy it when the Python
             # wrapper is garbage collected, so a caller that does not
             # explicitly destroy it does not leak it.
