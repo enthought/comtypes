@@ -646,6 +646,9 @@ def get_nested_shape(obj: Any) -> tuple[int, ...] | None:
             break
         node = node[0]
     ndim = len(shape)
+    if ndim == 0:
+        # A scalar (non-list/tuple) has no dimensions.
+        return ()
     # 2. Verify all nodes match the expected shape (iterative, no recursion).
     stack = [(obj, 0)]
     while stack:
