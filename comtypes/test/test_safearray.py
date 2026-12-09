@@ -7,6 +7,7 @@ from decimal import Decimal
 from comtypes import BSTR, IUnknown
 from comtypes._safearray import (
     SAFEARRAY,
+    SAFEARRAYBOUND,
     SafeArrayCopy,
     SafeArrayDestroy,
     SafeArrayGetVartype,
@@ -16,13 +17,19 @@ from comtypes.automation import (
     VARIANT_BOOL,
     VT_ARRAY,
     VT_BSTR,
+    VT_EMPTY,
     VT_I4,
     VT_R4,
     VT_R8,
+    VT_RECORD,
     VT_VARIANT,
     _midlSAFEARRAY,
 )
-from comtypes.safearray import safearray_as_ndarray
+from comtypes.safearray import (
+    SafeArrayCreateEx,
+    SafeArrayCreateVectorEx,
+    safearray_as_ndarray,
+)
 from comtypes.test.find_memleak import find_memleak
 
 
@@ -242,6 +249,45 @@ class SafeArrayTestCase(unittest.TestCase):
 
         del sa
         self.assertEqual((a, b), (com_refcnt(plib), com_refcnt(punk)))
+
+
+class SafeArrayCreateExTestCase(unittest.TestCase):
+    def test_success(self):
+        bounds = (SAFEARRAYBOUND * 1)()
+        bounds[0].cElements = 1
+        bounds[0].lBound = 0
+        sa = SafeArrayCreateEx(VT_I4, 1, bounds, None)
+        try:
+            self.assertTrue(sa)
+            self.assertEqual(SafeArrayGetVartype(sa), VT_I4)
+        finally:
+            SafeArrayDestroy(sa)
+
+    def test_without_recordinfo(self):
+        with self.assertRaises(TypeError):
+            SafeArrayCreateEx(VT_RECORD, 1, (SAFEARRAYBOUND * 1)(), None)
+
+    def test_invalid_dimensions(self):
+        with self.assertRaises(MemoryError):
+            SafeArrayCreateEx(VT_I4, 0, (SAFEARRAYBOUND * 0)(), None)
+
+
+class SafeArrayCreateVectorExTestCase(unittest.TestCase):
+    def test_success(self):
+        sa = SafeArrayCreateVectorEx(VT_I4, 0, 1, None)
+        try:
+            self.assertTrue(sa)
+            self.assertEqual(SafeArrayGetVartype(sa), VT_I4)
+        finally:
+            SafeArrayDestroy(sa)
+
+    def test_without_recordinfo(self):
+        with self.assertRaises(TypeError):
+            SafeArrayCreateVectorEx(VT_RECORD, 0, 1, None)
+
+    def test_invalid_vartype(self):
+        with self.assertRaises(MemoryError):
+            SafeArrayCreateVectorEx(VT_EMPTY, 0, 1, None)
 
 
 class SafeArrayCopyTestCase(unittest.TestCase):
