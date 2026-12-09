@@ -49,9 +49,20 @@ class PROCESS_MEMORY_COUNTERS(Structure):
     def __init__(self):
         self.cb = sizeof(self)
 
-    def dump(self):
-        for n, _ in self._fields_[2:]:
-            print(n, getattr(self, n) / 1e6)
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}("
+            f"cb={self.cb}, "
+            f"PageFaultCount={self.PageFaultCount}, "
+            f"PeakWorkingSetSize={self.PeakWorkingSetSize}, "
+            f"WorkingSetSize={self.WorkingSetSize}, "
+            f"QuotaPeakPagedPoolUsage={self.QuotaPeakPagedPoolUsage}, "
+            f"QuotaPagedPoolUsage={self.QuotaPagedPoolUsage}, "
+            f"QuotaPeakNonPagedPoolUsage={self.QuotaPeakNonPagedPoolUsage}, "
+            f"QuotaNonPagedPoolUsage={self.QuotaNonPagedPoolUsage}, "
+            f"PagefileUsage={self.PagefileUsage}, "
+            f"PeakPagefileUsage={self.PeakPagefileUsage})"
+        )
 
 
 class PROCESS_MEMORY_COUNTERS_EX(Structure):
@@ -84,6 +95,22 @@ class PROCESS_MEMORY_COUNTERS_EX(Structure):
 
     def __init__(self):
         self.cb = sizeof(self)
+
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}("
+            f"cb={self.cb}, "
+            f"PageFaultCount={self.PageFaultCount}, "
+            f"PeakWorkingSetSize={self.PeakWorkingSetSize}, "
+            f"WorkingSetSize={self.WorkingSetSize}, "
+            f"QuotaPeakPagedPoolUsage={self.QuotaPeakPagedPoolUsage}, "
+            f"QuotaPagedPoolUsage={self.QuotaPagedPoolUsage}, "
+            f"QuotaPeakNonPagedPoolUsage={self.QuotaPeakNonPagedPoolUsage}, "
+            f"QuotaNonPagedPoolUsage={self.QuotaNonPagedPoolUsage}, "
+            f"PagefileUsage={self.PagefileUsage}, "
+            f"PeakPagefileUsage={self.PeakPagefileUsage}, "
+            f"PrivateUsage={self.PrivateUsage})"
+        )
 
 
 class PROCESS_MEMORY_COUNTERS_EX2(Structure):
@@ -120,6 +147,24 @@ class PROCESS_MEMORY_COUNTERS_EX2(Structure):
 
     def __init__(self):
         self.cb = sizeof(self)
+
+    def __repr__(self) -> str:
+        return (
+            f"{type(self).__name__}("
+            f"cb={self.cb}, "
+            f"PageFaultCount={self.PageFaultCount}, "
+            f"PeakWorkingSetSize={self.PeakWorkingSetSize}, "
+            f"WorkingSetSize={self.WorkingSetSize}, "
+            f"QuotaPeakPagedPoolUsage={self.QuotaPeakPagedPoolUsage}, "
+            f"QuotaPagedPoolUsage={self.QuotaPagedPoolUsage}, "
+            f"QuotaPeakNonPagedPoolUsage={self.QuotaPeakNonPagedPoolUsage}, "
+            f"QuotaNonPagedPoolUsage={self.QuotaNonPagedPoolUsage}, "
+            f"PagefileUsage={self.PagefileUsage}, "
+            f"PeakPagefileUsage={self.PeakPagefileUsage}, "
+            f"PrivateUsage={self.PrivateUsage}, "
+            f"PrivateWorkingSetSize={self.PrivateWorkingSetSize}, "
+            f"SharedCommitUsage={self.SharedCommitUsage})"
+        )
 
 
 _psapi = WinDLL("psapi")
