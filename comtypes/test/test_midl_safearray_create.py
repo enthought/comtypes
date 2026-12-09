@@ -1,12 +1,13 @@
 import decimal
 import unittest
+from collections import deque
 from ctypes import HRESULT, POINTER, c_double, c_int, c_long, cast, pointer
 from typing import NamedTuple
 
 import comtypes
 import comtypes.safearray
 import comtypes.typeinfo
-from comtypes import CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER
+from comtypes import CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, safearray
 from comtypes._safearray import SafeArrayGetDim, tagSAFEARRAY
 from comtypes.automation import VARIANT, _midlSAFEARRAY, tagCY, tagDEC
 from comtypes.client import CreateObject, GetModule
@@ -133,9 +134,91 @@ class Test_midlSAFEARRAY_create(unittest.TestCase):
         self.assertEqual(unpacked, decimal.Decimal("3.14"))
 
 
+class Point(NamedTuple):
+    x: int
+    y: int
+
+
 class Row(NamedTuple):
     a: int
     b: int
+
+
+class Row3(NamedTuple):
+    a: int
+    b: int
+    c: int
+
+
+class Test_get_nested_shape(unittest.TestCase):
+    def test_rectangular(self):
+        for name, obj, expected in [
+            ("empty_list", [], (0,)),
+            ("empty_tuple", (), (0,)),
+            ("1d_list", [1, 2, 3], (3,)),
+            ("1d_tuple", (1, 2, 3), (3,)),
+            ("2d_list", [[1, 2], [3, 4], [5, 6]], (3, 2)),
+            ("2d_tuple", ((1, 2), (3, 4)), (2, 2)),
+            ("list_tuple_mixed", [(1, 2), [3, 4]], (2, 2)),
+            ("3d", [[[1, 2], [3, 4]], [[5, 6], [7, 8]]], (2, 2, 2)),
+            ("single_element_nest", [[[1]]], (1, 1, 1)),
+            ("empty_inner", [[], []], (2, 0)),
+            ("single_empty_inner", [[]], (1, 0)),
+            ("str_elements_are_leaves", ["ab", "cde"], (2,)),
+            ("deque_leaves", [deque([1, 2]), deque([3])], (2,)),
+            ("dict_leaves", [{"a": 1}, {"b": 2, "c": 3}], (2,)),
+            # namedtuple is a tuple subclass, so it's treated as a container
+            ("namedtuple_as_container", [Point(1, 2), Point(3, 4)], (2, 2)),
+        ]:
+            with self.subTest(name=name):
+                result = safearray.get_nested_shape(obj)
+                self.assertEqual(result, expected)
+                # Return type must be tuple, not list
+                self.assertIsInstance(result, tuple)
+
+    def test_scalar_returns_empty_tuple(self):
+        for name, obj in [
+            ("int", 1),
+            ("none", None),
+            ("str", "abc"),
+            ("bytes", b"abc"),
+        ]:
+            with self.subTest(name=name):
+                result = safearray.get_nested_shape(obj)
+                self.assertEqual(result, ())
+                # Return type must be tuple, not list
+                self.assertIsInstance(result, tuple)
+
+    def test_jagged(self):
+        for name, obj in [
+            ("different_lengths", [[1, 2], [3]]),
+            ("leaf_and_list", [1, [2]]),
+            ("list_and_leaf", [[1, 2], 3]),
+            ("empty_and_nonempty", [[], [1]]),
+            ("nonempty_and_empty", [[1], []]),
+            ("empty_vs_deeper_empty", [[], [[]]]),
+            ("deeper_in_the_middle", [[[1], [2]], [[3], 4]]),
+            ("jagged_in_last_element", [[1, 2], [3, 4], [5, 6, 7]]),
+            ("depth_mismatch", [[[1, 2]], [[3, 4]], [5, 6]]),
+            ("tuple_jagged", ((1, 2), (3,))),
+            ("list_tuple_mixed_jagged", [(1, 2), [3]]),
+            ("namedtuple_jagged", [Row(1, 2), Row3(3, 4, 5)]),
+        ]:
+            with self.subTest(name=name):
+                self.assertIsNone(safearray.get_nested_shape(obj))
+
+    def test_self_referential_list_returns_none(self):
+        a = []
+        a.append(a)
+        self.assertIsNone(safearray.get_nested_shape(a))
+
+    def test_cyclic_container_returns_none(self):
+        # A tuple cannot directly contain itself, but a list inside a tuple can
+        # form a cycle: t -> a -> t.
+        a = []
+        t = (a,)
+        a.append(t)
+        self.assertIsNone(safearray.get_nested_shape(t))
 
 
 class Test_midlSAFEARRAY_create_rectangular(unittest.TestCase):
