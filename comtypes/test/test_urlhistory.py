@@ -23,7 +23,7 @@ class _:
         from comtypes.util import cast_field
 
         result = type(self)()
-        for n, *_ in self._fields_:
+        for n, _ in self._fields_:
             setattr(result, n, getattr(self, n))
         url, title = self.pwcsUrl, self.pwcsTitle
         _CoTaskMemFree(cast_field(self, "pwcsUrl", c_void_p))
