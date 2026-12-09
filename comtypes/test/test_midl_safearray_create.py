@@ -133,6 +133,16 @@ class Test_midlSAFEARRAY_create(unittest.TestCase):
         self.assertIsInstance(unpacked, decimal.Decimal)
         self.assertEqual(unpacked, decimal.Decimal("3.14"))
 
+    def test_fill_error_does_not_leak(self):
+        sa_type = _midlSAFEARRAY(c_long)
+
+        def func():
+            with self.assertRaises(TypeError):
+                sa_type.from_param([1, 2, "not an int"])
+
+        bytes = find_memleak(func, target="mallocspy")
+        self.assertFalse(bytes, "Leaks %d bytes" % bytes)
+
 
 class Point(NamedTuple):
     x: int
@@ -436,6 +446,16 @@ class Test_midlSAFEARRAY_create_rectangular(unittest.TestCase):
         def func():
             sa = sa_type.create_rectangular([[1, 2, 3], [4, 5, 6]])
             VARIANT(sa)
+
+        bytes = find_memleak(func, target="mallocspy")
+        self.assertFalse(bytes, "Leaks %d bytes" % bytes)
+
+    def test_fill_error_does_not_leak(self):
+        sa_type = _midlSAFEARRAY(c_long)
+
+        def func():
+            with self.assertRaises(TypeError):
+                sa_type.create_rectangular([[1, 2], [3, "not an int"]])
 
         bytes = find_memleak(func, target="mallocspy")
         self.assertFalse(bytes, "Leaks %d bytes" % bytes)

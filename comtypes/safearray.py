@@ -1,8 +1,9 @@
 import array
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from ctypes import POINTER, Structure, byref, c_long, cast, memmove, pointer, sizeof
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable, ParamSpec
 
 import comtypes
 from comtypes import IUnknown, _safearray, com_interface_registry
@@ -15,6 +16,8 @@ if TYPE_CHECKING:
     from comtypes import hints  # type: ignore
 
     _CT = TypeVar("_CT", bound=comtypes._CData)
+
+_P = ParamSpec("_P")
 
 _safearray_type_cache = {}
 
@@ -131,14 +134,9 @@ def _make_safearray_type(itemtype):
 
             # XXX How to specify the lbound (3. parameter to CreateVectorEx)?
             # XXX How to write tests for lbound != 0?
-            pa = SafeArrayCreateVectorEx(cls._vartype_, 0, len(value), extra)
-            # We now have a POINTER(tagSAFEARRAY) instance which we must cast
-            # to the correct type:
-            pa = cast(pa, cls)
-            # Now, fill the data in:
-            ptr = POINTER(cls._itemtype_)()  # container for the values
-            _safearray.SafeArrayAccessData(pa, byref(ptr))
-            try:
+            with cls._create_locked(
+                SafeArrayCreateVectorEx, cls._vartype_, 0, len(value), extra
+            ) as (pa, ptr):
                 if isinstance(value, array.array):
                     addr, n = value.buffer_info()
                     nbytes = len(value) * sizeof(cls._itemtype_)
@@ -146,8 +144,6 @@ def _make_safearray_type(itemtype):
                 else:
                     for index, item in enumerate(value):
                         ptr[index] = item
-            finally:
-                _safearray.SafeArrayUnaccessData(pa)
             return pa
 
         @classmethod
@@ -193,13 +189,6 @@ def _make_safearray_type(itemtype):
             for i, d in enumerate(shape):
                 rgsa[i].cElements = d
                 rgsa[i].lBound = 0
-            # Create the SAFEARRAY
-            pa = SafeArrayCreateEx(cls._vartype_, ndim, rgsa, extra)
-            pa = cast(pa, cls)
-            # Mark the SAFEARRAY as needing to be freed when the Python object
-            # is garbage collected. This ensures proper cleanup if the caller
-            # doesn't explicitly destroy the array.
-            pa._needsfree = True
             # Fill the data - SAFEARRAY uses column-major (Fortran) order.
             # The first dimension (rgsa[0]) varies fastest in memory.
             # Our nested list has the outermost index first, so we need to
@@ -213,9 +202,9 @@ def _make_safearray_type(itemtype):
             #     rgsa[1].cElements = number of rows
             # - When passed to Excel Range.Value, value[row][col] maps to
             #   row `row` (1-based) and column `col` (1-based) in the worksheet.
-            ptr = POINTER(cls._itemtype_)()
-            _safearray.SafeArrayAccessData(pa, byref(ptr))
-            try:
+            with cls._create_locked(
+                SafeArrayCreateEx, cls._vartype_, ndim, rgsa, extra
+            ) as (pa, ptr):
                 # Pre-compute strides for column-major order
                 # stride[i] = product of shape[0] * shape[1] * ... * shape[i-1]
                 strides = [1] * ndim
@@ -237,15 +226,10 @@ def _make_safearray_type(itemtype):
                         for i in range(shape[depth] - 1, -1, -1):
                             child = node[i]
                             stack.append((child, depth + 1, indices + [i]))
-            except Exception:
-                # If an error occurs while filling the array data, destroy the
-                # SAFEARRAY to avoid leaking the allocated memory. The array was
-                # marked with _needsfree=True, but since we're raising an
-                # exception, the Python object won't be properly finalized.
-                _safearray.SafeArrayDestroy(pa)
-                raise
-            finally:
-                _safearray.SafeArrayUnaccessData(pa)
+            # The returned array owns itself: destroy it when the Python
+            # wrapper is garbage collected, so a caller that does not
+            # explicitly destroy it does not leak it.
+            pa._needsfree = True
             return pa
 
         @classmethod
@@ -276,18 +260,11 @@ def _make_safearray_type(itemtype):
                 nitems *= d
                 rgsa[i].cElements = d
                 rgsa[i].lBound = lBound
-            pa = SafeArrayCreateEx(cls._vartype_, value.ndim, rgsa, extra)
-            # We now have a POINTER(tagSAFEARRAY) instance which we must cast
-            # to the correct type:
-            pa = cast(pa, cls)
-            # Now, fill the data in:
-            ptr = POINTER(cls._itemtype_)()  # pointer to the item values
-            _safearray.SafeArrayAccessData(pa, byref(ptr))
-            try:
+            with cls._create_locked(
+                SafeArrayCreateEx, cls._vartype_, value.ndim, rgsa, extra
+            ) as (pa, ptr):
                 nbytes = nitems * sizeof(cls._itemtype_)
                 memmove(ptr, value.ctypes.data, nbytes)
-            finally:
-                _safearray.SafeArrayUnaccessData(pa)
             return pa
 
         @classmethod
@@ -361,6 +338,49 @@ def _make_safearray_type(itemtype):
                 if safearray_as_ndarray:
                     return comtypes.npsupport.numpy.asarray(row)
                 return row
+
+        @classmethod
+        @contextmanager
+        def _create_locked(
+            cls,
+            func: Callable[_P, "_Pointer[_safearray.tagSAFEARRAY]"],
+            *args: _P.args,
+            **kwargs: _P.kwargs,
+        ) -> Iterator[tuple["hints.LP_SAFEARRAY[_CT]", "_Pointer[_CT]"]]:
+            """Create a `SAFEARRAY`, lock its data, and yield the array together
+            with a pointer to its elements.
+
+            `func` is the creation function and `args`/`kwargs` are its arguments.
+
+            The yielded pointer is valid only inside the `with` block.  The array
+            data is unlocked when the block exits.  If the body of the block raises
+            an exception, this context manager also destroys the array.
+            This cleanup prevents the allocated memory from leaking if filling the
+            array fails.
+            """
+            pa = func(*args, **kwargs)
+            # We now have a POINTER(tagSAFEARRAY) instance which we must cast
+            # to the correct type:
+            pa = cast(pa, cls)
+            # `pa._needsfree` is still the class default `False` here, so
+            # `__del__` will not destroy the array.  This is deliberate:
+            # Setting `pa._needsfree = True` before the body runs would
+            # double-free the array on a fill error.
+            # Lock the array data and expose a pointer to the elements.
+            ptr = POINTER(cls._itemtype_)()
+            _safearray.SafeArrayAccessData(pa, byref(ptr))
+            try:
+                yield pa, ptr
+            # Cleanup must also run for `KeyboardInterrupt`, `SystemExit`, and
+            # other exceptions that do not inherit from Exception.
+            except BaseException:
+                # Unlock before destroying: `SafeArrayDestroy` fails on a locked
+                # array, so the array would otherwise leak.
+                _safearray.SafeArrayUnaccessData(pa)
+                _safearray.SafeArrayDestroy(pa)
+                raise
+            else:
+                _safearray.SafeArrayUnaccessData(pa)
 
         def _get_elements_raw(self, num_elements):
             """Returns a flat list or ndarray containing ALL elements in
