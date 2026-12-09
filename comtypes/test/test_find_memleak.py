@@ -1,15 +1,39 @@
 import gc
+import sys
 import unittest
 from collections.abc import Callable
+from ctypes import sizeof
 from typing import Any
 
 from comtypes.malloc import CoGetMalloc, _CoRegisterMallocSpy, _CoRevokeMallocSpy
 from comtypes.test.find_memleak import (
+    PROCESS_MEMORY_COUNTERS,
+    PROCESS_MEMORY_COUNTERS_EX,
+    PROCESS_MEMORY_COUNTERS_EX2,
     BytesTrackingMallocSpy,
     create_memdiff_detector,
     find_memleak,
     get_working_set_size,
 )
+
+
+class Test_PROCESS_MEMORY_COUNTERS(unittest.TestCase):
+    def test_cb_is_struct_size(self):
+        # The constructor sets `cb` to the size of the structure, and `repr` starts with it.
+        # The expected sizes depend on the width of `size_t`, which is the same
+        # kind of environment dependence as whether Excel is installed.
+        is_64bits = sys.maxsize > 2**32
+        for cls, size_64, size_32 in (
+            (PROCESS_MEMORY_COUNTERS, 72, 40),
+            (PROCESS_MEMORY_COUNTERS_EX, 80, 44),
+            (PROCESS_MEMORY_COUNTERS_EX2, 96, 56),
+        ):
+            with self.subTest(cls=cls.__name__):
+                expected = size_64 if is_64bits else size_32
+                self.assertEqual(sizeof(cls), expected)
+                pmc = cls()
+                self.assertEqual(pmc.cb, expected)
+                self.assertTrue(repr(pmc).startswith(f"{cls.__name__}(cb={expected}, "))
 
 
 class Test_BytesTrackingMallocSpy(unittest.TestCase):
