@@ -136,7 +136,7 @@ def _make_safearray_type(itemtype):
             # XXX How to write tests for lbound != 0?
             with cls._create_locked(
                 SafeArrayCreateVectorEx, cls._vartype_, 0, len(value), extra
-            ) as (pa, ptr):
+            ) as (self, ptr):
                 if isinstance(value, array.array):
                     addr, n = value.buffer_info()
                     nbytes = len(value) * sizeof(cls._itemtype_)
@@ -144,7 +144,7 @@ def _make_safearray_type(itemtype):
                 else:
                     for index, item in enumerate(value):
                         ptr[index] = item
-            return pa
+            return self
 
         @classmethod
         def create_rectangular(cls, value, extra=extra):
@@ -204,7 +204,7 @@ def _make_safearray_type(itemtype):
             #   row `row` (1-based) and column `col` (1-based) in the worksheet.
             with cls._create_locked(
                 SafeArrayCreateEx, cls._vartype_, ndim, rgsa, extra
-            ) as (pa, ptr):
+            ) as (self, ptr):
                 # Pre-compute strides for column-major order
                 # stride[i] = product of shape[0] * shape[1] * ... * shape[i-1]
                 strides = [1] * ndim
@@ -229,8 +229,8 @@ def _make_safearray_type(itemtype):
             # The returned array owns itself: destroy it when the Python
             # wrapper is garbage collected, so a caller that does not
             # explicitly destroy it does not leak it.
-            pa._needsfree = True
-            return pa
+            self._needsfree = True
+            return self
 
         @classmethod
         def create_from_ndarray(cls, value, extra, lBound=0):
@@ -262,10 +262,10 @@ def _make_safearray_type(itemtype):
                 rgsa[i].lBound = lBound
             with cls._create_locked(
                 SafeArrayCreateEx, cls._vartype_, value.ndim, rgsa, extra
-            ) as (pa, ptr):
+            ) as (self, ptr):
                 nbytes = nitems * sizeof(cls._itemtype_)
                 memmove(ptr, value.ctypes.data, nbytes)
-            return pa
+            return self
 
         @classmethod
         def from_param(cls, value):
@@ -361,26 +361,26 @@ def _make_safearray_type(itemtype):
             pa = func(*args, **kwargs)
             # We now have a POINTER(tagSAFEARRAY) instance which we must cast
             # to the correct type:
-            pa = cast(pa, cls)
-            # `pa._needsfree` is still the class default `False` here, so
+            self = cast(pa, cls)  # type: ignore
+            # `self._needsfree` is still the class default `False` here, so
             # `__del__` will not destroy the array.  This is deliberate:
-            # Setting `pa._needsfree = True` before the body runs would
+            # Setting `self._needsfree = True` before the body runs would
             # double-free the array on a fill error.
             # Lock the array data and expose a pointer to the elements.
             ptr = POINTER(cls._itemtype_)()
-            _safearray.SafeArrayAccessData(pa, byref(ptr))
+            _safearray.SafeArrayAccessData(self, byref(ptr))
             try:
-                yield pa, ptr
+                yield self, ptr  # type: ignore
             # Cleanup must also run for `KeyboardInterrupt`, `SystemExit`, and
             # other exceptions that do not inherit from Exception.
             except BaseException:
-                # Unlock before destroying: `SafeArrayDestroy` fails on a locked
-                # array, so the array would otherwise leak.
-                _safearray.SafeArrayUnaccessData(pa)
-                _safearray.SafeArrayDestroy(pa)
+                # Unlock before destroying: `SafeArrayDestroy` fails on a
+                # locked array, so the array would otherwise leak.
+                _safearray.SafeArrayUnaccessData(self)
+                _safearray.SafeArrayDestroy(self)
                 raise
             else:
-                _safearray.SafeArrayUnaccessData(pa)
+                _safearray.SafeArrayUnaccessData(self)
 
         def _get_elements_raw(self, num_elements):
             """Returns a flat list or ndarray containing ALL elements in
