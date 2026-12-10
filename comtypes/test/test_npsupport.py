@@ -367,10 +367,23 @@ class NumpySupportTestCase(unittest.TestCase):
         del arr
         self.assertEqual(initial, com_refcnt(punk))
 
-    @unittest.skip(
-        "Skipping because numpy cannot currently create an array of variants "
-        "because it doesn't recognise the VARIANT_BOOL typecode 'v'."
-    )
+    def test_VT_VARIANT_ndarray_create(self):
+        # Regression test for #213: creating a VARIANT SAFEARRAY from an
+        # ndarray failed because NumPy cannot convert ctypes VARIANTs.
+        comtypes.npsupport.enable()
+        sa_type = _midlSAFEARRAY(VARIANT)
+        for array in (
+            numpy.ones((2, 2)),
+            numpy.arange(6, dtype=numpy.int64).reshape(2, 3),
+            numpy.array([["a", "b"], ["c", "d"]], dtype=object),
+        ):
+            with self.subTest(dtype=array.dtype):
+                sa = sa_type.create(array)
+                self.assertEqual(SafeArrayGetVartype(sa), VT_VARIANT)
+                self.assertEqual(
+                    sa.unpack(), tuple(tuple(row) for row in array.tolist())
+                )
+
     def test_VT_VARIANT_ndarray(self):
         comtypes.npsupport.enable()
         t = _midlSAFEARRAY(VARIANT)
@@ -435,10 +448,6 @@ class NumpyVariantTest(unittest.TestCase):
             self.assertEqual(v.vt, VT_DATE)
             self.assertEqual(v.value, date.astype(datetime.datetime))
 
-    @unittest.skip(
-        "Skipping because numpy cannot currently create an array of variants "
-        "because it doesn't recognise the VARIANT_BOOL typecode 'v'."
-    )
     def test_mixed(self):
         comtypes.npsupport.enable()
         now = datetime.datetime.now()

@@ -223,9 +223,20 @@ def _make_safearray_type(itemtype):
         @classmethod
         def create_from_ndarray(cls, value, extra, lBound=0):
             # If processing VARIANT, makes sure the array type is correct.
+            fill_variants = False
             if cls._itemtype_ is VARIANT:
                 if value.dtype != comtypes.npsupport.VARIANT_dtype:
-                    value = _ndarray_to_variant_array(value)
+                    if comtypes.npsupport.numpy.issubdtype(
+                        value.dtype, comtypes.npsupport.datetime64
+                    ):
+                        value = _datetime64_ndarray_to_variant_array(value)
+                    else:
+                        # NumPy cannot convert ctypes VARIANT instances into a
+                        # structured dtype (the VARIANT union contains
+                        # c_void_p fields), so the elements are converted one
+                        # by one after the SAFEARRAY has been created.  The
+                        # SAFEARRAY then owns the converted VARIANTs.
+                        fill_variants = True
             else:
                 ai = value.__array_interface__
                 if ai["version"] != 3:
@@ -251,8 +262,15 @@ def _make_safearray_type(itemtype):
             with cls._create_locked(
                 SafeArrayCreateEx, cls._vartype_, value.ndim, rgsa, extra
             ) as (self, ptr):
-                nbytes = nitems * sizeof(cls._itemtype_)
-                memmove(ptr, value.ctypes.data, nbytes)
+                if fill_variants:
+                    # SAFEARRAY data is stored in column-major (Fortran) order.
+                    for index, item in enumerate(value.ravel(order="F")):
+                        if isinstance(item, comtypes.npsupport.numpy.generic):
+                            item = item.item()
+                        ptr[index] = item
+                else:
+                    nbytes = nitems * sizeof(cls._itemtype_)
+                    memmove(ptr, value.ctypes.data, nbytes)
             return self
 
         @classmethod
@@ -535,25 +553,6 @@ def _make_safearray_type(itemtype):
             super(POINTER(POINTER(sa_type)), self).__setitem__(index, pa)
 
     return sa_type
-
-
-def _ndarray_to_variant_array(value):
-    """Convert an ndarray to VARIANT_dtype array"""
-    # Check that variant arrays are supported
-    if comtypes.npsupport.VARIANT_dtype is None:
-        msg = "VARIANT ndarrays require NumPy 1.7 or newer."
-        raise RuntimeError(msg)
-    numpy = comtypes.npsupport.numpy
-
-    # special cases
-    if numpy.issubdtype(value.dtype, comtypes.npsupport.datetime64):
-        return _datetime64_ndarray_to_variant_array(value)
-
-    # Empty array
-    varr = numpy.zeros(value.shape, comtypes.npsupport.VARIANT_dtype, order="F")
-    # Convert each value to a variant and put it in the array.
-    varr.flat = [VARIANT(v) for v in value.flat]
-    return varr
 
 
 def _datetime64_ndarray_to_variant_array(value):
