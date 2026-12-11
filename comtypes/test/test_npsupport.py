@@ -372,31 +372,25 @@ class NumpySupportTestCase(unittest.TestCase):
         # ndarray failed because NumPy cannot convert ctypes VARIANTs.
         comtypes.npsupport.enable()
         sa_type = _midlSAFEARRAY(VARIANT)
-        dtypes = (
-            numpy.bool_,
-            numpy.int8,
-            numpy.int16,
-            numpy.int32,
-            numpy.int64,
-            numpy.uint8,
-            numpy.uint16,
-            numpy.uint32,
-            numpy.uint64,
-            numpy.float32,
-            numpy.float64,
-            "U2",
-            object,
-        )
-        for dtype in dtypes:
-            with self.subTest(dtype=dtype):
-                if dtype is object:
-                    array = numpy.array([["a", "b"], ["c", "d"]], dtype=object)
-                elif dtype == "U2":
-                    array = numpy.array([["ab", "cd"], ["ef", "gh"]], dtype="U2")
-                else:
-                    array = numpy.array([0, 1, 2, 3], dtype=dtype).reshape(2, 2)
-                    if numpy.issubdtype(numpy.dtype(dtype), numpy.floating):
-                        array = array / 2
+        # 2x3 rather than 2x2: with a square shape a transposition mistake in
+        # the element order can go unnoticed, a non-square one makes it visible
+        # in the round-tripped values.
+        for array in [
+            numpy.array([[False, True, True], [True, False, True]]),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int8),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int16),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int32),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int64),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint8),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint16),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint32),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint64),
+            numpy.array([[0.0, 0.5, 1.0], [1.5, 2.0, 2.5]], dtype=numpy.float32),
+            numpy.array([[0.0, 0.5, 1.0], [1.5, 2.0, 2.5]], dtype=numpy.float64),
+            numpy.array([["ab", "cd", "ef"], ["gh", "ij", "kl"]], dtype="U2"),
+            numpy.array([["a", "b", "c"], ["d", "e", "f"]], dtype=object),
+        ]:
+            with self.subTest(dtype=array.dtype):
                 sa = sa_type.create(array)
                 self.assertEqual(SafeArrayGetVartype(sa), VT_VARIANT)
                 self.assertEqual(
