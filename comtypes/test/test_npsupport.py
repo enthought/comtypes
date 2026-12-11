@@ -372,17 +372,42 @@ class NumpySupportTestCase(unittest.TestCase):
         # ndarray failed because NumPy cannot convert ctypes VARIANTs.
         comtypes.npsupport.enable()
         sa_type = _midlSAFEARRAY(VARIANT)
-        for array in (
-            numpy.ones((2, 2)),
-            numpy.arange(6, dtype=numpy.int64).reshape(2, 3),
-            numpy.array([["a", "b"], ["c", "d"]], dtype=object),
-        ):
-            with self.subTest(dtype=array.dtype):
+        dtypes = (
+            numpy.bool_,
+            numpy.int8,
+            numpy.int16,
+            numpy.int32,
+            numpy.int64,
+            numpy.uint8,
+            numpy.uint16,
+            numpy.uint32,
+            numpy.uint64,
+            numpy.float32,
+            numpy.float64,
+            "U2",
+            object,
+        )
+        for dtype in dtypes:
+            with self.subTest(dtype=dtype):
+                if dtype is object:
+                    array = numpy.array([["a", "b"], ["c", "d"]], dtype=object)
+                elif dtype == "U2":
+                    array = numpy.array([["ab", "cd"], ["ef", "gh"]], dtype="U2")
+                else:
+                    array = numpy.array([0, 1, 2, 3], dtype=dtype).reshape(2, 2)
+                    if numpy.issubdtype(numpy.dtype(dtype), numpy.floating):
+                        array = array / 2
                 sa = sa_type.create(array)
                 self.assertEqual(SafeArrayGetVartype(sa), VT_VARIANT)
                 self.assertEqual(
                     sa.unpack(), tuple(tuple(row) for row in array.tolist())
                 )
+
+        # 1-D input takes the same element-by-element conversion path.
+        array = numpy.array([1, 2, 3, 4], dtype=numpy.int32)
+        sa = sa_type.create(array)
+        self.assertEqual(SafeArrayGetVartype(sa), VT_VARIANT)
+        self.assertEqual(sa.unpack(), tuple(array.tolist()))
 
     def test_VT_VARIANT_ndarray(self):
         comtypes.npsupport.enable()
