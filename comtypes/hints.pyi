@@ -81,6 +81,10 @@ class LP_SAFEARRAY(ctypes._Pointer[tagSAFEARRAY], Generic[_CT]):
         | Sequence[Sequence[Sequence[Any]]],
         extra: Any = ...,
     ) -> LP_SAFEARRAY[Any]: ...
+    @classmethod
+    def create_from_ndarray(
+        cls, value: Any, extra: Any, lBound: int = ...
+    ) -> LP_SAFEARRAY[_CT]: ...
     @overload
     def unpack(
         self: LP_SAFEARRAY[ctypes._Pointer[_T_IUnknown]],
