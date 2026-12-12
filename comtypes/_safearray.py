@@ -7,8 +7,12 @@ from typing import TYPE_CHECKING
 from comtypes import GUID, HRESULT
 
 if TYPE_CHECKING:
-    from ctypes import _Pointer
+    from _ctypes import _CField
+    from ctypes import _Pointer, _SimpleCData
+    from typing import TypeVar
 
+    _CIntLikeT = TypeVar("_CIntLikeT", bound=_SimpleCData[int])
+    _CIntLikeField = _CField[_CIntLikeT, int, _CIntLikeT | int]
 
 ################################################################
 # if __debug__:
@@ -33,6 +37,10 @@ class tagSAFEARRAYBOUND(Structure):
         ("cElements", DWORD),
         ("lLbound", LONG),
     ]
+
+    if TYPE_CHECKING:
+        cElements: _CIntLikeField[DWORD]
+        lLbound: _CIntLikeField[LONG]
 
 
 SAFEARRAYBOUND = tagSAFEARRAYBOUND

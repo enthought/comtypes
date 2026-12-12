@@ -7,7 +7,6 @@ from decimal import Decimal
 from comtypes import BSTR, IUnknown
 from comtypes._safearray import (
     SAFEARRAY,
-    SAFEARRAYBOUND,
     SafeArrayCopy,
     SafeArrayDestroy,
     SafeArrayGetVartype,
@@ -28,6 +27,7 @@ from comtypes.automation import (
 from comtypes.safearray import (
     SafeArrayCreateEx,
     SafeArrayCreateVectorEx,
+    create_rgsabound,
     safearray_as_ndarray,
 )
 from comtypes.test.find_memleak import find_memleak
@@ -251,11 +251,21 @@ class SafeArrayTestCase(unittest.TestCase):
         self.assertEqual((a, b), (com_refcnt(plib), com_refcnt(punk)))
 
 
+class CreateRgsaboundTestCase(unittest.TestCase):
+    def test_bounds(self):
+        bounds = create_rgsabound((2, 0), (3, 0))
+        self.assertEqual(
+            [(bound.cElements, bound.lLbound) for bound in bounds],
+            [(2, 0), (3, 0)],
+        )
+
+    def test_no_bounds(self):
+        self.assertEqual(len(create_rgsabound()), 0)
+
+
 class SafeArrayCreateExTestCase(unittest.TestCase):
     def test_success(self):
-        bounds = (SAFEARRAYBOUND * 1)()
-        bounds[0].cElements = 1
-        bounds[0].lBound = 0
+        bounds = create_rgsabound((1, 0))
         sa = SafeArrayCreateEx(VT_I4, 1, bounds, None)
         try:
             self.assertTrue(sa)
@@ -265,11 +275,11 @@ class SafeArrayCreateExTestCase(unittest.TestCase):
 
     def test_without_recordinfo(self):
         with self.assertRaises(TypeError):
-            SafeArrayCreateEx(VT_RECORD, 1, (SAFEARRAYBOUND * 1)(), None)
+            SafeArrayCreateEx(VT_RECORD, 1, create_rgsabound((1, 0)), None)
 
     def test_invalid_dimensions(self):
         with self.assertRaises(MemoryError):
-            SafeArrayCreateEx(VT_I4, 0, (SAFEARRAYBOUND * 0)(), None)
+            SafeArrayCreateEx(VT_I4, 0, create_rgsabound(), None)
 
 
 class SafeArrayCreateVectorExTestCase(unittest.TestCase):

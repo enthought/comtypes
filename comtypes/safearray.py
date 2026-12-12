@@ -1,5 +1,6 @@
 import array
 import itertools
+import math
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -185,11 +186,8 @@ def _make_safearray_type(itemtype):
                     "list or tuple (at least 1-dimensional)."
                 )
             ndim = len(shape)
-            # Build SAFEARRAYBOUND array
-            rgsa = (_safearray.SAFEARRAYBOUND * ndim)()
-            for i, d in enumerate(shape):
-                rgsa[i].cElements = d
-                rgsa[i].lBound = 0
+            # Build the vector of bounds (lower bounds are 0).
+            rgsa = create_rgsabound(*((size, 0) for size in shape))
             # Fill the data - SAFEARRAY uses column-major (Fortran) order.
             # The first dimension (rgsa[0]) varies fastest in memory.
             # Our nested list has the outermost index first, so we need to
@@ -253,12 +251,8 @@ def _make_safearray_type(itemtype):
             #
             # For VT_RECORD, extra must be a pointer to an IRecordInfo
             # describing the record.
-            rgsa = (_safearray.SAFEARRAYBOUND * value.ndim)()
-            nitems = 1
-            for i, d in enumerate(value.shape):
-                nitems *= d
-                rgsa[i].cElements = d
-                rgsa[i].lBound = lBound
+            rgsa = create_rgsabound(*((size, lBound) for size in value.shape))
+            nitems = math.prod(value.shape)
             with cls._create_locked(
                 SafeArrayCreateEx, cls._vartype_, value.ndim, rgsa, extra
             ) as (self, ptr):
@@ -666,6 +660,17 @@ def get_nested_shape(obj: Any) -> tuple[int, ...] | None:
         else:
             stack.extend((child, depth + 1) for child in node)
     return tuple(shape)
+
+
+def create_rgsabound(
+    *bounds: tuple[int, int],
+) -> "Array[_safearray.SAFEARRAYBOUND]":
+    """Create the SAFEARRAYBOUND vector for the given dimensions."""
+    vector = (_safearray.SAFEARRAYBOUND * len(bounds))()
+    for bound, (c_elements, l_lbound) in zip(vector, bounds):
+        bound.cElements = c_elements
+        bound.lLbound = l_lbound
+    return vector
 
 
 # Load after defining _midlSAFEARRAY; _automation uses this factory at runtime.

@@ -8,7 +8,12 @@ import comtypes
 import comtypes.safearray
 import comtypes.typeinfo
 from comtypes import CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, safearray
-from comtypes._safearray import SafeArrayGetDim, tagSAFEARRAY
+from comtypes._safearray import (
+    SafeArrayGetDim,
+    SafeArrayGetLBound,
+    SafeArrayGetUBound,
+    tagSAFEARRAY,
+)
 from comtypes.automation import VARIANT, _midlSAFEARRAY, tagCY, tagDEC
 from comtypes.client import CreateObject, GetModule
 from comtypes.test.find_memleak import find_memleak
@@ -253,6 +258,14 @@ class Test_midlSAFEARRAY_create_rectangular(unittest.TestCase):
         result = sa.unpack()
         self.assertEqual(result, ((1, 2, 3), (4, 5, 6)))
         self.assertEqual(SafeArrayGetDim(sa), 2)
+
+    def test_lbounds_are_zero(self):
+        sa_type = _midlSAFEARRAY(c_long)
+        sa = sa_type.create_rectangular([[1, 2, 3], [4, 5, 6]])
+        self.assertEqual(SafeArrayGetLBound(sa, 1), 0)
+        self.assertEqual(SafeArrayGetUBound(sa, 1), 1)
+        self.assertEqual(SafeArrayGetLBound(sa, 2), 0)
+        self.assertEqual(SafeArrayGetUBound(sa, 2), 2)
 
     def test_2d_non_square(self):
         sa_type = _midlSAFEARRAY(c_long)
