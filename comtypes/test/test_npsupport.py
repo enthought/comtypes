@@ -367,10 +367,42 @@ class NumpySupportTestCase(unittest.TestCase):
         del arr
         self.assertEqual(initial, com_refcnt(punk))
 
-    @unittest.skip(
-        "Skipping because numpy cannot currently create an array of variants "
-        "because it doesn't recognise the VARIANT_BOOL typecode 'v'."
-    )
+    def test_VT_VARIANT_ndarray_create(self):
+        # Regression test for #213: creating a VARIANT SAFEARRAY from an
+        # ndarray failed because NumPy cannot convert ctypes VARIANTs.
+        comtypes.npsupport.enable()
+        sa_type = _midlSAFEARRAY(VARIANT)
+        # 2x3 rather than 2x2: with a square shape a transposition mistake in
+        # the element order can go unnoticed, a non-square one makes it visible
+        # in the round-tripped values.
+        for array in [
+            numpy.array([[False, True, True], [True, False, True]]),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int8),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int16),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int32),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.int64),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint8),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint16),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint32),
+            numpy.array([[0, 1, 2], [3, 4, 5]], dtype=numpy.uint64),
+            numpy.array([[0.0, 0.5, 1.0], [1.5, 2.0, 2.5]], dtype=numpy.float32),
+            numpy.array([[0.0, 0.5, 1.0], [1.5, 2.0, 2.5]], dtype=numpy.float64),
+            numpy.array([["ab", "cd", "ef"], ["gh", "ij", "kl"]], dtype="U2"),
+            numpy.array([["a", "b", "c"], ["d", "e", "f"]], dtype=object),
+        ]:
+            with self.subTest(dtype=array.dtype):
+                sa = sa_type.create(array)
+                self.assertEqual(SafeArrayGetVartype(sa), VT_VARIANT)
+                self.assertEqual(
+                    sa.unpack(), tuple(tuple(row) for row in array.tolist())
+                )
+
+        # 1-D input takes the same element-by-element conversion path.
+        array = numpy.array([1, 2, 3, 4], dtype=numpy.int32)
+        sa = sa_type.create(array)
+        self.assertEqual(SafeArrayGetVartype(sa), VT_VARIANT)
+        self.assertEqual(sa.unpack(), tuple(array.tolist()))
+
     def test_VT_VARIANT_ndarray(self):
         comtypes.npsupport.enable()
         t = _midlSAFEARRAY(VARIANT)
@@ -435,10 +467,6 @@ class NumpyVariantTest(unittest.TestCase):
             self.assertEqual(v.vt, VT_DATE)
             self.assertEqual(v.value, date.astype(datetime.datetime))
 
-    @unittest.skip(
-        "Skipping because numpy cannot currently create an array of variants "
-        "because it doesn't recognise the VARIANT_BOOL typecode 'v'."
-    )
     def test_mixed(self):
         comtypes.npsupport.enable()
         now = datetime.datetime.now()
