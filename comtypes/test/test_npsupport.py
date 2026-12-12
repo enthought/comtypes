@@ -428,26 +428,23 @@ class Test_midlSAFEARRAY_create_from_ndarray(unittest.TestCase):
     def test_lbound(self):
         comtypes.npsupport.enable()
         sa_type = _midlSAFEARRAY(c_double)
-        for shape, lbound in [
-            ((3,), 0),
-            ((3,), 1),
-            ((2, 3), 1),
-            ((2, 3), -3),
-            ((2, 2, 2), 5),
+        for shape, lbound, size, ubounds in [
+            ((3,), 0, 3, (2,)),
+            ((3,), 1, 3, (3,)),
+            ((2, 3), 1, 6, (2, 3)),
+            ((2, 3), -3, 6, (-2, -1)),
+            ((2, 2, 2), 5, 8, (6, 6, 6)),
         ]:
             with self.subTest(shape=shape, lbound=lbound):
-                size = 1
-                for dim_size in shape:
-                    size *= dim_size
                 arr = numpy.arange(size, dtype=numpy.float64).reshape(shape)
                 sa = sa_type.create_from_ndarray(arr, None, lBound=lbound)
                 # `create_from_ndarray` does not set this; the returned
                 # array owns itself, so let `__del__` destroy it.
                 sa._needsfree = True
                 self.assertEqual(SafeArrayGetDim(sa), len(shape))
-                for dim, dim_size in enumerate(shape, start=1):
+                for dim, ubound in enumerate(ubounds, start=1):
                     self.assertEqual(SafeArrayGetLBound(sa, dim), lbound)
-                    self.assertEqual(SafeArrayGetUBound(sa, dim), lbound + dim_size - 1)
+                    self.assertEqual(SafeArrayGetUBound(sa, dim), ubound)
                 numpy.testing.assert_array_equal(sa.unpack(), arr)
 
 
