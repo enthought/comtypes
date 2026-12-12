@@ -189,7 +189,7 @@ def _make_safearray_type(itemtype):
             rgsa = (_safearray.SAFEARRAYBOUND * ndim)()
             for i, d in enumerate(shape):
                 rgsa[i].cElements = d
-                rgsa[i].lBound = 0
+                rgsa[i].lLbound = 0
             # Fill the data - SAFEARRAY uses column-major (Fortran) order.
             # The first dimension (rgsa[0]) varies fastest in memory.
             # Our nested list has the outermost index first, so we need to
@@ -258,7 +258,7 @@ def _make_safearray_type(itemtype):
             for i, d in enumerate(value.shape):
                 nitems *= d
                 rgsa[i].cElements = d
-                rgsa[i].lBound = lBound
+                rgsa[i].lLbound = lBound
             with cls._create_locked(
                 SafeArrayCreateEx, cls._vartype_, value.ndim, rgsa, extra
             ) as (self, ptr):
