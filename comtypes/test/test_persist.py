@@ -5,6 +5,7 @@ from pathlib import Path
 
 from comtypes import GUID, CoCreateInstance, IPersist, hresult, persist
 from comtypes.automation import VARIANT
+from comtypes.test.find_memleak import find_memleak
 
 CLSID_ShellLink = GUID("{00021401-0000-0000-C000-000000000046}")
 
@@ -30,6 +31,19 @@ class Test_IPersistFile(ut.TestCase):
         tgt_file.touch()
         pf.Load(str(tgt_file), persist.STGM_DIRECT)
         self.assertEqual(pf.GetCurFile(), str(tgt_file))
+
+    def test_get_cur_file_does_not_leak(self):
+        tgt_file = (self.tmp_dir / "tgt.txt").resolve()
+        tgt_file.touch()
+
+        def get_cur_file():
+            pf = self._create_pf()
+            pf.Load(str(tgt_file), persist.STGM_DIRECT)
+            return pf.GetCurFile()
+
+        self.assertEqual(get_cur_file(), str(tgt_file))
+        leaked = find_memleak(get_cur_file, (10, 10), target="mallocspy")
+        self.assertFalse(leaked, f"Leaks {leaked} bytes")
 
     def test_save(self):
         pf = self._create_pf()
