@@ -9,7 +9,12 @@ from decimal import Decimal
 
 import comtypes._npsupport
 from comtypes import IUnknown
-from comtypes._safearray import SafeArrayGetVartype
+from comtypes._safearray import (
+    SafeArrayGetDim,
+    SafeArrayGetLBound,
+    SafeArrayGetUBound,
+    SafeArrayGetVartype,
+)
 from comtypes.automation import (
     BSTR,
     VARIANT,
@@ -417,6 +422,33 @@ class NumpySupportTestCase(unittest.TestCase):
         self.assertTrue(isinstance(arr, numpy.ndarray))
         self.assertTrue((arr == inarr).all())
         self.assertEqual(SafeArrayGetVartype(sa), VT_VARIANT)
+
+
+class Test_midlSAFEARRAY_create_from_ndarray(unittest.TestCase):
+    def test_lbound(self):
+        comtypes.npsupport.enable()
+        sa_type = _midlSAFEARRAY(c_double)
+        for shape, lbound in [
+            ((3,), 0),
+            ((3,), 1),
+            ((2, 3), 1),
+            ((2, 3), -3),
+            ((2, 2, 2), 5),
+        ]:
+            with self.subTest(shape=shape, lbound=lbound):
+                size = 1
+                for dim_size in shape:
+                    size *= dim_size
+                arr = numpy.arange(size, dtype=numpy.float64).reshape(shape)
+                sa = sa_type.create_from_ndarray(arr, None, lBound=lbound)
+                # `create_from_ndarray` does not set this; the returned
+                # array owns itself, so let `__del__` destroy it.
+                sa._needsfree = True
+                self.assertEqual(SafeArrayGetDim(sa), len(shape))
+                for dim, dim_size in enumerate(shape, start=1):
+                    self.assertEqual(SafeArrayGetLBound(sa, dim), lbound)
+                    self.assertEqual(SafeArrayGetUBound(sa, dim), lbound + dim_size - 1)
+                numpy.testing.assert_array_equal(sa.unpack(), arr)
 
 
 class NumpyVariantTest(unittest.TestCase):
