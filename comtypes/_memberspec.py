@@ -749,7 +749,7 @@ class named_property:
         return bound_named_property(self.name, self.fget, self.fset, instance)
 
     # Make this a data descriptor
-    def __set__(self, instance):
+    def __set__(self, instance, value):
         raise AttributeError("Unsettable attribute")
 
     def __repr__(self):
