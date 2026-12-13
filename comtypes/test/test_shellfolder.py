@@ -70,6 +70,13 @@ class STRRET(Structure):
         uType: _CIntLikeField[ctypes.c_uint]
 
     def __ctypes_from_outparam__(self):
+        if self.uType != STRRET_WSTR:
+            raise NotImplementedError(
+                "STRRET_CSTR and STRRET_OFFSET are Windows 95 era "
+                "formats that current shell folders do not return; "
+                "their handling cannot be verified against a real "
+                "subject"
+            )
         # Ownership transition, from the callee to the caller: when
         # `uType` is `STRRET_WSTR`, the callee hands over a
         # `CoTaskMemAlloc` buffer in `pOleStr` that the caller must
@@ -79,16 +86,6 @@ class STRRET(Structure):
         # frees the callee's allocation, and clears `self` so it no
         # longer points into freed memory. The caller receives a
         # value independent of the allocation.
-        if self.uType != STRRET_WSTR:
-            # `STRRET_CSTR` and `STRRET_OFFSET` are Windows 95 era
-            # formats that current shell folders do not return, so
-            # there is no real subject to verify them against.
-            raise NotImplementedError(
-                "STRRET_CSTR and STRRET_OFFSET are Windows 95 era "
-                "formats that current shell folders do not return; "
-                "their handling cannot be verified against a real "
-                "subject"
-            )
         result = type(self)()
         result.uType = self.uType
         # Reading `pOleStr` decodes the callee's buffer into a
@@ -313,8 +310,8 @@ class Test_STRRET(unittest.TestCase):
 
     def test_get_display_name_of(self):
         name = self.desktop.GetDisplayNameOf(self.pidl, SHGDN_FORPARSING)
-        # The shell folder may return a STRRET type other than the
-        # requested one, but the desktop folder returns STRRET_WSTR
+        # The shell folder may return a `STRRET` type other than the
+        # requested one, but the desktop folder returns `STRRET_WSTR`
         # for a parsing name. Asserting it keeps the freeing branch
         # from silently losing coverage if that ever changes.
         self.assertEqual(name.uType, STRRET_WSTR)
@@ -346,8 +343,6 @@ class Test_STRRET(unittest.TestCase):
 
 
 class Test_IShellFolder(unittest.TestCase):
-    # One happy path per method, so the definitions above are
-    # exercised as declared.
     def setUp(self):
         self.desktop = _get_desktop_folder()
         self.root = os.environ.get("SystemDrive", "C:") + "\\"
@@ -414,9 +409,7 @@ class Test_IShellFolder(unittest.TestCase):
             del folder
 
 
-class Test_STRRET_FromOutparam(unittest.TestCase):
-    # The legacy formats have no real subject, so a synthetic
-    # `STRRET` stands in for one; conversion must refuse it.
+class Test_STRRET_from_outparam(unittest.TestCase):
     def test_wstr_is_copied_and_freed(self):
         text = "C:\\"
         buffer = ctypes.create_unicode_buffer(text)
