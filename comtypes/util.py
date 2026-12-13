@@ -175,10 +175,12 @@ def byref_at(
 #
 @overload
 def cast_field(
-    struct: Structure, fieldname: str, fieldtype: type["_SimpleCData[_T]"]
+    struct: Structure | Union, fieldname: str, fieldtype: type["_SimpleCData[_T]"]
 ) -> _T: ...
 @overload
-def cast_field(struct: Structure, fieldname: str, fieldtype: type[_CT]) -> _CT: ...
+def cast_field(
+    struct: Structure | Union, fieldname: str, fieldtype: type[_CT]
+) -> _CT: ...
 def cast_field(
     struct,
     fieldname,
