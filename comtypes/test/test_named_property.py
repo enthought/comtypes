@@ -658,5 +658,25 @@ class TestDispNamedProperty(unittest.TestCase):
             self.obj.Stride[:] = (10, 20, 30)
 
 
+class TestNamedPropertyNoComServer:
+    """Tests for named_property descriptor without needing a COM server."""
+
+    def test_named_property_set_raises_attribute_error(self):
+        # Construct a named_property directly and verify assignment raises
+        # AttributeError, not TypeError (the descriptor protocol calls
+        # __set__(instance, value), but the old signature only had instance).
+        prop = named_property("TestProp")
+        dummy_class = type("Dummy", (), {})
+
+        # Put the descriptor on the class
+        dummy_class.TestProp = prop
+
+        # Accessing via instance should raise AttributeError
+        obj = dummy_class()
+        with self.assertRaises(AttributeError) as cm:
+            obj.TestProp = 42
+        self.assertEqual(str(cm.exception), "Unsettable attribute")
+
+
 if __name__ == "__main__":
     unittest.main()
