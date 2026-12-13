@@ -69,7 +69,15 @@ class STRRET(Structure):
         cStr = _U.cStr
         uType: _CIntLikeField[ctypes.c_uint]
 
-    def __ctypes_from_outparam__(self):
+    # If `STRRET` came from a generated module instead of being
+    # defined here, this method could not be defined on the class
+    # itself. As a workaround available to user code, attach it
+    # with `@patcher.Patch(STRRET)` on a throwaway class, which
+    # copies the method onto `STRRET`:
+    # @patcher.Patch(STRRET)
+    # class _:
+    #     def __ctypes_from_outparam__(self) -> "hints.Self":
+    def __ctypes_from_outparam__(self) -> "hints.Self":
         if self.uType != STRRET_WSTR:
             raise NotImplementedError(
                 "STRRET_CSTR and STRRET_OFFSET are Windows 95 era "
