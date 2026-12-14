@@ -53,7 +53,6 @@ version = { attr = "comtypes.__version__" }
     "mytypelib.idl",
     "mylib.idl",
     "mylib.tlb",
-    "urlhist.tlb",
     "test_jscript.js",
 ]
 "comtypes" = ["hints.pyi", "py.typed"]
@@ -80,7 +79,6 @@ ignore = ["E402"]
 "comtypes/test/test_client.py" = ["F401"]
 "comtypes/test/test_server.py" = ["F401", "F841"]
 "comtypes/test/test_subinterface.py" = ["E401", "F401", "F403", "F405"]
-"comtypes/test/test_urlhistory.py" = ["F401", "F403", "F405", "F841"]
 "comtypes/test/test_variant.py" = ["F401", "F841"]
 
 [tool.coverage.run]
