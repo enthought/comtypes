@@ -1,4 +1,5 @@
 import ctypes
+import gc
 import os
 import sys
 import unittest
@@ -207,6 +208,23 @@ class Test_ITypeComp_Bind(unittest.TestCase):
         tcomp = tlib.GetTypeComp()
         with self.assertRaises(NameError):
             tcomp.Bind("NonExistentNameForTest")
+
+    def test_interface_pointer_is_released_on_del(self):
+        tlib = LoadTypeLibEx("stdole2.tlb")
+        tcomp = tlib.GetTypeComp()
+        kind, tc = tcomp.Bind("OLE_TRISTATE")
+        self.assertEqual(kind, "type")
+        tc.AddRef()
+        self.assertEqual(tc.Release(), 1)
+        # `QueryInterface` returns a second owning pointer to the same
+        # object, which we can use to observe the reference count.
+        other = tc.QueryInterface(typeinfo.ITypeComp)
+        other.AddRef()
+        self.assertEqual(other.Release(), 2)
+        del tc
+        gc.collect()
+        other.AddRef()
+        self.assertEqual(other.Release(), 1)
 
 
 class Test_GetModuleFileName(unittest.TestCase):

@@ -5,6 +5,7 @@ from typing import ClassVar
 
 from comtypes import automation, hresult
 from comtypes.client import CreateObject, GetModule
+from comtypes.safearray import _midlSAFEARRAY
 
 ################################################################
 #
@@ -126,6 +127,30 @@ class BaseBindTest:
         self.assertIsInstance(err_rng.Value(), automation.VARIANT)  # type: ignore
         self.assertEqual(  # type: ignore
             err_rng.Value()._.scode, hresult.signed32bithex_to_int("0x800A07D7")
+        )
+
+        create_vararr = _midlSAFEARRAY(automation.VARIANT).create_rectangular
+        # Test 2D array assignment to Range.Value using index notation
+        xl.Range["A1:C3"].Value[()] = create_vararr(((1, 2, 3), (4, 5, 6), (7, 8, 9)))
+        self.assertEqual(
+            xl.Range["A1:C3"].Value[()],
+            ((1.0, 2.0, 3.0), (4.0, 5.0, 6.0), (7.0, 8.0, 9.0)),
+        )
+        # Test with mixed types
+        xl.Range["A5:C6"].Value[()] = create_vararr(((1, "two", 3.0), (4, "five", 6.0)))
+        self.assertEqual(
+            xl.Range["A5:C6"].Value[()], ((1.0, "two", 3.0), (4.0, "five", 6.0))
+        )
+        # Test single row 2D array (1 x N)
+        xl.Range["A8:C8"].Value[()] = create_vararr((("a", "b", "c"),))
+        self.assertEqual(xl.Range["A8:C8"].Value[()], (("a", "b", "c"),))
+        # Test single column 2D array (N x 1)
+        xl.Range["A10:A12"].Value[()] = create_vararr(((1,), (2,), (3,)))
+        self.assertEqual(xl.Range["A10:A12"].Value[()], ((1.0,), (2.0,), (3.0,)))
+        # Test with empty slice notation as well
+        xl.Range["A14:B16"].Value[:] = create_vararr(((10, 20), (30, 40), (50, 60)))
+        self.assertEqual(
+            xl.Range["A14:B16"].Value[:], ((10.0, 20.0), (30.0, 40.0), (50.0, 60.0))
         )
 
 

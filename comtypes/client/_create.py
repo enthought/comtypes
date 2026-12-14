@@ -99,7 +99,7 @@ def CreateObject(
     'interface' allows to force a certain interface
     'dynamic=True' will return a dynamic dispatch object
     'pServerInfo', if used, must be a pointer to a comtypes.COSERVERINFO instance
-        This supercedes 'machine'.
+        This supersedes 'machine'.
 
     You can also later request to receive events with GetEvents().
     """

@@ -395,7 +395,7 @@ class UnsupportedVariantTestCase(unittest.TestCase):
             variant = self._create_variant(vt)
             with self.subTest(vt=vt), self.assertRaises(NotImplementedError):
                 variant.value
-            # Supress `Exception ignored while calling deallocator: <function tagVARIANT.__del__ at ...>`
+            # Suppress `Exception ignored while calling deallocator: <function tagVARIANT.__del__ at ...>`
             variant.vt = VT_EMPTY
 
 

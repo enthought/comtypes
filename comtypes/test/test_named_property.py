@@ -59,6 +59,7 @@ import unittest
 from _ctypes import COMError
 
 from comtypes import CLSCTX_LOCAL_SERVER, hresult
+from comtypes._memberspec import named_property
 from comtypes.client import CreateObject, GetModule
 
 ComtypesCppTestSrvLib_GUID = "{07D2AEE5-1DF8-4D2C-953A-554ADFD25F99}"
@@ -369,7 +370,7 @@ class TestDualNamedProperty(unittest.TestCase):
                 "CHARACTERIZATION: failure is expected; once the start-only "
                 "setter is fixed, self.obj.Stride[1] = (10, 20, 30) should "
                 "write indices 1, 2, 3 and self.obj.Stride[1, 1, 3] == (10, 20, 30)"
-                "shoud pass"
+                "should pass"
             ),
         ) as cm:
             self.obj.Stride[1] = (10, 20, 30)
@@ -656,6 +657,17 @@ class TestDispNamedProperty(unittest.TestCase):
     def test_stride_setitem_all_slice_raises_com_error(self):
         with self.assertRaises(COMError):
             self.obj.Stride[:] = (10, 20, 30)
+
+
+class TestNamedPropertyDescriptor(unittest.TestCase):
+    """The `named_property` descriptor itself; no COM server is needed."""
+
+    def test_direct_assignment_raises_attribute_error(self):
+        class Dummy:
+            Prop = named_property("Prop", lambda self, index: index)
+
+        with self.assertRaises(AttributeError):
+            Dummy().Prop = 42
 
 
 if __name__ == "__main__":

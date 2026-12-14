@@ -3,7 +3,7 @@ import sys
 import warnings
 from _ctypes import COMError
 from collections.abc import Mapping
-from ctypes import alignment, c_void_p, sizeof, windll
+from ctypes import POINTER, addressof, alignment, c_void_p, cast, sizeof, windll
 from ctypes.wintypes import MAX_PATH
 from typing import Any, TypeVar
 
@@ -171,11 +171,20 @@ class Parser:
         if tdesc.vt == automation.VT_CARRAY:
             arraydesc: typeinfo.tagARRAYDESC = tdesc._.lpadesc[0]
             typ = self.make_type(arraydesc.tdescElem, tinfo)
-            for i in range(arraydesc.cDims):
+            # `rgbounds` is declared as `SAFEARRAYBOUND * 1`, but it holds
+            # `cDims` entries, so read them through a pointer to its memory.
+            bounds = cast(
+                addressof(arraydesc) + typeinfo.tagARRAYDESC.rgbounds.offset,
+                POINTER(typeinfo.SAFEARRAYBOUND),
+            )
+            # The bounds are in declaration order (`m[4][3]` -> 4, 3).  Wrap
+            # the last one first, so that `m[4][3]` becomes
+            # `(c_double * 3) * 4`, matching the C memory layout.
+            for i in reversed(range(arraydesc.cDims)):
                 typ = typedesc.ArrayType(
                     typ,
-                    arraydesc.rgbounds[i].lLbound,
-                    arraydesc.rgbounds[i].cElements - 1,
+                    bounds[i].lLbound,
+                    bounds[i].cElements - 1,
                 )
             return typ
         elif tdesc.vt == automation.VT_PTR:

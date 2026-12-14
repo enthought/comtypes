@@ -5,7 +5,7 @@ import unittest
 import comtypes
 import comtypes.client
 
-with contextlib.redirect_stdout(None):  # supress warnings
+with contextlib.redirect_stdout(None):  # suppress warnings
     comtypes.client.GetModule("msvidctl.dll")
 from comtypes.gen import MSVidCtlLib as msvidctl
 

@@ -1,19 +1,25 @@
 import array
+import itertools
+import math
 import threading
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from ctypes import POINTER, Structure, byref, c_long, cast, memmove, pointer, sizeof
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable, ParamSpec
 
 import comtypes
 from comtypes import IUnknown, _safearray, com_interface_registry
 from comtypes.patcher import Patch
 
 if TYPE_CHECKING:
+    from ctypes import Array, _Pointer
     from typing import TypeVar
 
     from comtypes import hints  # type: ignore
 
     _CT = TypeVar("_CT", bound=comtypes._CData)
+
+_P = ParamSpec("_P")
 
 _safearray_type_cache = {}
 
@@ -107,7 +113,7 @@ def _make_safearray_type(itemtype):
 
             Python lists, tuples, and array.array instances containing
             compatible item types can be passed to create
-            one-dimensional arrays.  To create multidimensional arrys,
+            one-dimensional arrays.  To create multidimensional arrays,
             numpy arrays must be passed.
             """
             if cls._vartype_ == VT_HRESULT:
@@ -130,21 +136,9 @@ def _make_safearray_type(itemtype):
 
             # XXX How to specify the lbound (3. parameter to CreateVectorEx)?
             # XXX How to write tests for lbound != 0?
-            pa = _safearray.SafeArrayCreateVectorEx(cls._vartype_, 0, len(value), extra)
-            if not pa:
-                if cls._vartype_ == VT_RECORD and extra is None:
-                    raise TypeError(
-                        "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
-                    )
-                # Hm, there may be other reasons why the creation fails...
-                raise MemoryError()
-            # We now have a POINTER(tagSAFEARRAY) instance which we must cast
-            # to the correct type:
-            pa = cast(pa, cls)
-            # Now, fill the data in:
-            ptr = POINTER(cls._itemtype_)()  # container for the values
-            _safearray.SafeArrayAccessData(pa, byref(ptr))
-            try:
+            with cls._create_locked(
+                SafeArrayCreateVectorEx, cls._vartype_, 0, len(value), extra
+            ) as (self, ptr):
                 if isinstance(value, array.array):
                     addr, n = value.buffer_info()
                     nbytes = len(value) * sizeof(cls._itemtype_)
@@ -152,16 +146,95 @@ def _make_safearray_type(itemtype):
                 else:
                     for index, item in enumerate(value):
                         ptr[index] = item
-            finally:
-                _safearray.SafeArrayUnaccessData(pa)
-            return pa
+            return self
+
+        @classmethod
+        def create_rectangular(cls, value, extra=extra):
+            """Create a rectangular (non-jagged) multidimensional SAFEARRAY from
+            a nested list/tuple.
+
+            The nesting depth determines the number of dimensions. All inner
+            sequences at the same depth must have the same length. Only list
+            and tuple are treated as containers.
+
+            Args:
+                value: Nested list/tuple with rectangular shape.
+                extra: Optional IRecordInfo for VT_RECORD, or interface GUID
+                    pointer for VT_UNKNOWN/VT_DISPATCH.
+
+            Returns:
+                POINTER(SAFEARRAY_...) instance.
+
+            Raises:
+                ValueError: If value is not a list/tuple, or if the nesting
+                    is jagged (inner sequences have different lengths or depths).
+                TypeError: If VT_RECORD is used without IRecordInfo.
+                MemoryError: If SafeArrayCreateEx fails.
+            """
+            if cls._vartype_ == VT_HRESULT:
+                raise TypeError("Cannot create SAFEARRAY type VT_HRESULT.")
+            # Validate shape and get dimensions
+            shape = get_nested_shape(value)
+            if shape is None:
+                raise ValueError(
+                    "Jagged array detected. Use create() for jagged arrays "
+                    "(VT_ARRAY of VT_VARIANT of VT_ARRAY...)."
+                )
+            if not shape:
+                raise ValueError(
+                    "Scalar value provided. create_rectangular() requires a "
+                    "list or tuple (at least 1-dimensional)."
+                )
+            ndim = len(shape)
+            # Build the vector of bounds (lower bounds are 0).
+            rgsa = create_rgsabound(*((size, 0) for size in shape))
+            # Fill the data - SAFEARRAY uses column-major (Fortran) order.
+            # The first dimension (rgsa[0]) varies fastest in memory.
+            # Our nested list has the outermost index first, so we need to
+            # compute the flat index accordingly.
+            #
+            # Memory layout mapping:
+            # - rgsa[0] (fastest varying) corresponds to the innermost list index
+            #   (e.g., value[r][c] -> c is rgsa[0], r is rgsa[1]).
+            # - For a 2D array value[row][col], the SAFEARRAY has:
+            #     rgsa[0].cElements = number of columns
+            #     rgsa[1].cElements = number of rows
+            # - When passed to Excel Range.Value, value[row][col] maps to
+            #   row `row` (1-based) and column `col` (1-based) in the worksheet.
+            with cls._create_locked(
+                SafeArrayCreateEx, cls._vartype_, ndim, rgsa, extra
+            ) as (self, ptr):
+                # Reverse the dimensions so the first index varies fastest.
+                for flat_index, indices in enumerate(
+                    itertools.product(*(range(size) for size in reversed(shape)))
+                ):
+                    node = value
+                    for index in reversed(indices):
+                        node = node[index]
+                    ptr[flat_index] = node
+            # The returned array owns itself: destroy it when the Python
+            # wrapper is garbage collected, so a caller that does not
+            # explicitly destroy it does not leak it.
+            self._needsfree = True
+            return self
 
         @classmethod
         def create_from_ndarray(cls, value, extra, lBound=0):
             # If processing VARIANT, makes sure the array type is correct.
+            fill_variants = False
             if cls._itemtype_ is VARIANT:
                 if value.dtype != comtypes.npsupport.VARIANT_dtype:
-                    value = _ndarray_to_variant_array(value)
+                    if comtypes.npsupport.numpy.issubdtype(
+                        value.dtype, comtypes.npsupport.datetime64
+                    ):
+                        value = _datetime64_ndarray_to_variant_array(value)
+                    else:
+                        # NumPy cannot convert ctypes VARIANT instances into a
+                        # structured dtype (the VARIANT union contains
+                        # c_void_p fields), so the elements are converted one
+                        # by one after the SAFEARRAY has been created.  The
+                        # SAFEARRAY then owns the converted VARIANTs.
+                        fill_variants = True
             else:
                 ai = value.__array_interface__
                 if ai["version"] != 3:
@@ -178,32 +251,21 @@ def _make_safearray_type(itemtype):
             #
             # For VT_RECORD, extra must be a pointer to an IRecordInfo
             # describing the record.
-            rgsa = (_safearray.SAFEARRAYBOUND * value.ndim)()
-            nitems = 1
-            for i, d in enumerate(value.shape):
-                nitems *= d
-                rgsa[i].cElements = d
-                rgsa[i].lBound = lBound
-            pa = _safearray.SafeArrayCreateEx(cls._vartype_, value.ndim, rgsa, extra)
-            if not pa:
-                if cls._vartype_ == VT_RECORD and extra is None:
-                    raise TypeError(
-                        "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
-                    )
-                # Hm, there may be other reasons why the creation fails...
-                raise MemoryError()
-            # We now have a POINTER(tagSAFEARRAY) instance which we must cast
-            # to the correct type:
-            pa = cast(pa, cls)
-            # Now, fill the data in:
-            ptr = POINTER(cls._itemtype_)()  # pointer to the item values
-            _safearray.SafeArrayAccessData(pa, byref(ptr))
-            try:
-                nbytes = nitems * sizeof(cls._itemtype_)
-                memmove(ptr, value.ctypes.data, nbytes)
-            finally:
-                _safearray.SafeArrayUnaccessData(pa)
-            return pa
+            rgsa = create_rgsabound(*((size, lBound) for size in value.shape))
+            nitems = math.prod(value.shape)
+            with cls._create_locked(
+                SafeArrayCreateEx, cls._vartype_, value.ndim, rgsa, extra
+            ) as (self, ptr):
+                if fill_variants:
+                    # SAFEARRAY data is stored in column-major (Fortran) order.
+                    for index, item in enumerate(value.ravel(order="F")):
+                        if isinstance(item, comtypes.npsupport.numpy.generic):
+                            item = item.item()
+                        ptr[index] = item
+                else:
+                    nbytes = nitems * sizeof(cls._itemtype_)
+                    memmove(ptr, value.ctypes.data, nbytes)
+            return self
 
         @classmethod
         def from_param(cls, value):
@@ -276,6 +338,49 @@ def _make_safearray_type(itemtype):
                 if safearray_as_ndarray:
                     return comtypes.npsupport.numpy.asarray(row)
                 return row
+
+        @classmethod
+        @contextmanager
+        def _create_locked(
+            cls,
+            func: Callable[_P, "_Pointer[_safearray.tagSAFEARRAY]"],
+            *args: _P.args,
+            **kwargs: _P.kwargs,
+        ) -> Iterator[tuple["hints.LP_SAFEARRAY[_CT]", "_Pointer[_CT]"]]:
+            """Create a `SAFEARRAY`, lock its data, and yield the array together
+            with a pointer to its elements.
+
+            `func` is the creation function and `args`/`kwargs` are its arguments.
+
+            The yielded pointer is valid only inside the `with` block.  The array
+            data is unlocked when the block exits.  If the body of the block raises
+            an exception, this context manager also destroys the array.
+            This cleanup prevents the allocated memory from leaking if filling the
+            array fails.
+            """
+            pa = func(*args, **kwargs)
+            # We now have a POINTER(tagSAFEARRAY) instance which we must cast
+            # to the correct type:
+            self = cast(pa, cls)  # type: ignore
+            # `self._needsfree` is still the class default `False` here, so
+            # `__del__` will not destroy the array.  This is deliberate:
+            # Setting `self._needsfree = True` before the body runs would
+            # double-free the array on a fill error.
+            # Lock the array data and expose a pointer to the elements.
+            ptr = POINTER(cls._itemtype_)()
+            _safearray.SafeArrayAccessData(self, byref(ptr))
+            try:
+                yield self, ptr  # type: ignore
+            # Cleanup must also run for `KeyboardInterrupt`, `SystemExit`, and
+            # other exceptions that do not inherit from Exception.
+            except BaseException:
+                # Unlock before destroying: `SafeArrayDestroy` fails on a
+                # locked array, so the array would otherwise leak.
+                _safearray.SafeArrayUnaccessData(self)
+                _safearray.SafeArrayDestroy(self)
+                raise
+            else:
+                _safearray.SafeArrayUnaccessData(self)
 
         def _get_elements_raw(self, num_elements):
             """Returns a flat list or ndarray containing ALL elements in
@@ -444,25 +549,6 @@ def _make_safearray_type(itemtype):
     return sa_type
 
 
-def _ndarray_to_variant_array(value):
-    """Convert an ndarray to VARIANT_dtype array"""
-    # Check that variant arrays are supported
-    if comtypes.npsupport.VARIANT_dtype is None:
-        msg = "VARIANT ndarrays require NumPy 1.7 or newer."
-        raise RuntimeError(msg)
-    numpy = comtypes.npsupport.numpy
-
-    # special cases
-    if numpy.issubdtype(value.dtype, comtypes.npsupport.datetime64):
-        return _datetime64_ndarray_to_variant_array(value)
-
-    # Empty array
-    varr = numpy.zeros(value.shape, comtypes.npsupport.VARIANT_dtype, order="F")
-    # Convert each value to a variant and put it in the array.
-    varr.flat = [VARIANT(v) for v in value.flat]
-    return varr
-
-
 def _datetime64_ndarray_to_variant_array(value):
     """Convert an ndarray of datetime64 to VARIANT_dtype array"""
     # The OLE automation date format is a floating point value, counting days
@@ -477,6 +563,114 @@ def _datetime64_ndarray_to_variant_array(value):
     varr["vt"] = VT_DATE
     varr["_"]["VT_R8"].flat = value.flat
     return varr
+
+
+def SafeArrayCreateEx(
+    vt: int,
+    cDims: int,
+    rgsabound: "Array[_safearray.SAFEARRAYBOUND]",
+    pvExtra: Any,
+) -> "_Pointer[_safearray.SAFEARRAY]":
+    """Creates and returns a safe array descriptor from the specified `VARTYPE`,
+    number of dimensions and bounds.
+
+    This is a validated wrapper around the low-level function, which may
+    return NULL on failure. The NULL result is checked and converted to an
+    appropriate Python exception.
+
+    https://learn.microsoft.com/en-us/windows/win32/api/oleauto/nf-oleauto-safearraycreateex
+    """
+    psa = _safearray.SafeArrayCreateEx(vt, cDims, rgsabound, pvExtra)
+    if not psa:
+        if vt == VT_RECORD and not pvExtra:
+            raise TypeError(
+                "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
+            )
+        # Hm, there may be other reasons why the creation fails...
+        raise MemoryError("SafeArrayCreateEx returned NULL.")
+    return psa
+
+
+def SafeArrayCreateVectorEx(
+    vt: int, lLbound: int, cElements: int, pvExtra: Any
+) -> "_Pointer[_safearray.SAFEARRAY]":
+    """Creates and returns a one-dimensional safe array of the specified
+    `VARTYPE` and bounds.
+
+    This is a validated wrapper around the low-level function, which may
+    return NULL on failure. The NULL result is checked and converted to an
+    appropriate Python exception.
+
+    https://learn.microsoft.com/en-us/windows/win32/api/oleauto/nf-oleauto-safearraycreatevectorex
+    """
+    psa = _safearray.SafeArrayCreateVectorEx(vt, lLbound, cElements, pvExtra)
+    if not psa:
+        if vt == VT_RECORD and not pvExtra:
+            raise TypeError(
+                "Cannot create SAFEARRAY type VT_RECORD without IRecordInfo."
+            )
+        # Hm, there may be other reasons why the creation fails...
+        raise MemoryError("SafeArrayCreateVectorEx returned NULL.")
+    return psa
+
+
+# `SAFEARRAY.cDims` is a USHORT, so a SAFEARRAY can have at most 65535D.
+_MAX_SAFEARRAY_DIMS = 65535
+
+
+def get_nested_shape(obj: Any) -> tuple[int, ...] | None:
+    """Return the shape of a nested list/tuple if it is rectangular (non-jagged).
+    Only list and tuple are treated as containers.
+
+    Returns:
+        tuple of dimension sizes if rectangular, None if jagged.
+        A scalar (non-list/tuple) returns an empty tuple ().
+    """
+    # 1. Walk down the first element to determine the expected shape.
+    shape: list[int] = []
+    node = obj
+    while isinstance(node, (list, tuple)):
+        if len(shape) >= _MAX_SAFEARRAY_DIMS:
+            # Too deep to be a valid SAFEARRAY.  This also stops a
+            # self-referential container from looping forever.
+            return None
+        shape.append(len(node))
+        if not node:  # empty container - stop here
+            break
+        node = node[0]
+    ndim = len(shape)
+    if ndim == 0:
+        # A scalar (non-list/tuple) has no dimensions.
+        return ()
+    # 2. Verify all nodes match the expected shape (iterative, no recursion).
+    stack = [(obj, 0)]
+    while stack:
+        node, depth = stack.pop()
+        # Every node popped here is expected to be a container of the
+        # right length for its depth.
+        if not isinstance(node, (list, tuple)) or len(node) != shape[depth]:
+            return None
+        if depth == ndim - 1:
+            # This is the deepest container level, so its children sit at
+            # depth ndim and must be leaves.  Check them here instead of
+            # pushing them onto the stack.
+            for child in node:
+                if isinstance(child, (list, tuple)):
+                    return None
+        else:
+            stack.extend((child, depth + 1) for child in node)
+    return tuple(shape)
+
+
+def create_rgsabound(
+    *bounds: tuple[int, int],
+) -> "Array[_safearray.SAFEARRAYBOUND]":
+    """Create the SAFEARRAYBOUND vector for the given dimensions."""
+    vector = (_safearray.SAFEARRAYBOUND * len(bounds))()
+    for bound, (c_elements, l_lbound) in zip(vector, bounds):
+        bound.cElements = c_elements
+        bound.lLbound = l_lbound
+    return vector
 
 
 # Load after defining _midlSAFEARRAY; _automation uses this factory at runtime.

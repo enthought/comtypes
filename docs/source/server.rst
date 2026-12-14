@@ -114,7 +114,7 @@ The meaning of the attributes:
         the type library name plus the coclass name plus a version
         number are combined to form the progid, and the type library
         name plus the coclass name are combined to form the version
-        independend progid.
+        independent progid.
 
     .. py:attribute:: _reg_desc_
 

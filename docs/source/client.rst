@@ -228,7 +228,7 @@ also use the empty slice or tuple index trick:
 
 
 .. This is not (yet?) implemented.  Would is be useful?
-   Another way is to assing to the tuple in the normal way:
+   Another way is to assign to the tuple in the normal way:
 
       >>> xl.Range["A1", "C1"].Value = (1, 2, 3)
       >>>
@@ -237,7 +237,7 @@ The lcid parameter
 ++++++++++++++++++
 
 Some COM methods or properties have an optional ``lcid`` parameter.
-This parameter is used to specify a langauge identifier.  The
+This parameter is used to specify a language identifier.  The
 generated modules always pass 0 (zero) for this parameter.  If this is
 not what you want you have to edit the generated code.
 
@@ -373,7 +373,7 @@ based on so-called *connection points*.
 
 .. py:function:: ShowEvents(source, interface=None)
 
-    This function contructs an event sink and connects it to the
+    This function constructs an event sink and connects it to the
     *source* object for debugging.  The event sink will first print
     out all event names that are found in the outgoing interface, and
     will later print out the events with their arguments as they occur.

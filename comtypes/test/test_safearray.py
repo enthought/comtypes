@@ -16,13 +16,20 @@ from comtypes.automation import (
     VARIANT_BOOL,
     VT_ARRAY,
     VT_BSTR,
+    VT_EMPTY,
     VT_I4,
     VT_R4,
     VT_R8,
+    VT_RECORD,
     VT_VARIANT,
     _midlSAFEARRAY,
 )
-from comtypes.safearray import safearray_as_ndarray
+from comtypes.safearray import (
+    SafeArrayCreateEx,
+    SafeArrayCreateVectorEx,
+    create_rgsabound,
+    safearray_as_ndarray,
+)
 from comtypes.test.find_memleak import find_memleak
 
 
@@ -242,6 +249,55 @@ class SafeArrayTestCase(unittest.TestCase):
 
         del sa
         self.assertEqual((a, b), (com_refcnt(plib), com_refcnt(punk)))
+
+
+class CreateRgsaboundTestCase(unittest.TestCase):
+    def test_bounds(self):
+        bounds = create_rgsabound((2, 0), (3, 0))
+        self.assertEqual(
+            [(bound.cElements, bound.lLbound) for bound in bounds],
+            [(2, 0), (3, 0)],
+        )
+
+    def test_no_bounds(self):
+        self.assertEqual(len(create_rgsabound()), 0)
+
+
+class SafeArrayCreateExTestCase(unittest.TestCase):
+    def test_success(self):
+        bounds = create_rgsabound((1, 0))
+        sa = SafeArrayCreateEx(VT_I4, 1, bounds, None)
+        try:
+            self.assertTrue(sa)
+            self.assertEqual(SafeArrayGetVartype(sa), VT_I4)
+        finally:
+            SafeArrayDestroy(sa)
+
+    def test_without_recordinfo(self):
+        with self.assertRaises(TypeError):
+            SafeArrayCreateEx(VT_RECORD, 1, create_rgsabound((1, 0)), None)
+
+    def test_invalid_dimensions(self):
+        with self.assertRaises(MemoryError):
+            SafeArrayCreateEx(VT_I4, 0, create_rgsabound(), None)
+
+
+class SafeArrayCreateVectorExTestCase(unittest.TestCase):
+    def test_success(self):
+        sa = SafeArrayCreateVectorEx(VT_I4, 0, 1, None)
+        try:
+            self.assertTrue(sa)
+            self.assertEqual(SafeArrayGetVartype(sa), VT_I4)
+        finally:
+            SafeArrayDestroy(sa)
+
+    def test_without_recordinfo(self):
+        with self.assertRaises(TypeError):
+            SafeArrayCreateVectorEx(VT_RECORD, 0, 1, None)
+
+    def test_invalid_vartype(self):
+        with self.assertRaises(MemoryError):
+            SafeArrayCreateVectorEx(VT_EMPTY, 0, 1, None)
 
 
 class SafeArrayCopyTestCase(unittest.TestCase):

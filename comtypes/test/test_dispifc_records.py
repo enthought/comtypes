@@ -22,7 +22,7 @@ class Test_DispMethods(unittest.TestCase):
     EXPECTED_INITED_QUESTIONS = "The meaning of life, the universe and everything?"
 
     def _create_dispifc(self) -> "ComtypesCppTestSrvLib.IDispRecordParamTest":
-        # Explicitely ask for the dispinterface of the component.
+        # Explicitly ask for the dispinterface of the component.
         return CreateObject(
             "Comtypes.DispRecordParamTest",
             clsctx=CLSCTX_LOCAL_SERVER,

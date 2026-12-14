@@ -1,8 +1,16 @@
 """comtypes.GUID module"""
 
+import sys
 from ctypes import HRESULT, POINTER, OleDLL, Structure, WinDLL, byref, c_wchar_p
-from ctypes.wintypes import BYTE, DWORD, LPVOID, WORD
+from ctypes.wintypes import DWORD, LPVOID, WORD
 from typing import TYPE_CHECKING, Any
+
+if sys.version_info >= (3, 12):
+    from ctypes.wintypes import BYTE
+else:
+    # Before Python 3.12, `ctypes.wintypes.BYTE` was the signed `c_byte`;
+    # the Windows `BYTE` type (and `GUID.Data4`) is unsigned.
+    from ctypes import c_ubyte as BYTE
 
 if TYPE_CHECKING:
     from comtypes import hints  # type: ignore

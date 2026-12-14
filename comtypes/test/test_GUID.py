@@ -1,4 +1,5 @@
 import unittest
+from ctypes import c_ubyte
 
 from comtypes import GUID
 
@@ -10,6 +11,13 @@ class Test(unittest.TestCase):
             str(GUID()),
             "{00000000-0000-0000-0000-000000000000}",
         )
+
+    def test_Data4_is_unsigned(self):
+        # `BYTE` is unsigned on Windows; `ctypes.wintypes.BYTE` was signed before 3.12.
+        fields = dict(GUID._fields_)
+        self.assertIs(fields["Data4"]._type_, c_ubyte)
+        guid = GUID("{00000000-0000-0000-C000-000000000046}")
+        self.assertEqual(guid.Data4[0], 0xC0)
 
     def test_dunder_eq(self):
         self.assertEqual(
