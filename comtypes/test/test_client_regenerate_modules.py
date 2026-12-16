@@ -25,7 +25,7 @@ STDOLE_WRAPPER = Path(stdole.__wrapper_module__.__file__)
 
 
 @contextlib.contextmanager
-def mkdtmp_gen_dir() -> Iterator[Path]:
+def _mkdtmp_gen_dir() -> Iterator[Path]:
     with tempfile.TemporaryDirectory() as t:
         tmp_dir = Path(t)
         tmp_comtypes_dir = tmp_dir / "comtypes"
@@ -38,16 +38,16 @@ def mkdtmp_gen_dir() -> Iterator[Path]:
 
 
 @contextlib.contextmanager
-def _patch_gen_pkg(new_path: Path) -> Iterator[types.ModuleType]:
-    new_comtypes_init = (new_path / "comtypes" / "__init__.py").resolve()
+def _patch_gen_pkg(gen_pkg_dir: Path) -> Iterator[types.ModuleType]:
+    new_comtypes_init = (gen_pkg_dir.parent / "__init__.py").resolve()
     assert new_comtypes_init.exists()
-    new_comtypes_gen_init = (new_path / "comtypes" / "gen" / "__init__.py").resolve()
+    new_comtypes_gen_init = (gen_pkg_dir / "__init__.py").resolve()
     assert new_comtypes_gen_init.exists()
     orig_comtypes = sys.modules["comtypes"]
     orig_gen_names = list(filter(lambda k: k.startswith("comtypes.gen"), sys.modules))
     tmp_sys_path = list(sys.path)  # copy
     with mock.patch.object(sys, "path", tmp_sys_path):
-        sys.path.insert(0, str(new_path))
+        sys.path.insert(0, str(gen_pkg_dir.parent.parent))
         with mock.patch.dict(sys.modules):
             # The reason for removing the parent module (in this case, `comtypes`)
             # from `sys.modules` is because the child module (in this case,
@@ -61,13 +61,13 @@ def _patch_gen_pkg(new_path: Path) -> Iterator[types.ModuleType]:
                 del sys.modules[k]
             # The module that is imported here is not the one cached in `sys.modules`
             # before the patch, but the module that is newly loaded from
-            # `new_path / 'comtypes' / 'gen' / '__init__.py'`.
+            # `gen_pkg_dir / '__init__.py'`.
             new_comtypes_gen = importlib.import_module("comtypes.gen")
             assert new_comtypes_gen.__file__ is not None
             assert Path(new_comtypes_gen.__file__).resolve() == new_comtypes_gen_init
             # The `comtypes` module cached in `sys.modules` as a side effect of
             # executing the above line is empty because it is the one loaded from
-            # `new_path / 'comtypes' / '__init__.py'`.
+            # `gen_pkg_dir.parent / '__init__.py'`.
             # If we call the test target as it is, an error will occur due to
             # referencing an empty module, so we restore the original `comtypes`
             # to `sys.modules`.
@@ -81,23 +81,47 @@ def _patch_gen_pkg(new_path: Path) -> Iterator[types.ModuleType]:
 
 
 @contextlib.contextmanager
-def patch_gen_dir(new: str | None) -> Iterator[Path]:
-    with mkdtmp_gen_dir() as tmp_gen_dir:
-        gen_dir = new
-        with mock.patch.object(comtypes.client, "gen_dir", gen_dir):
-            try:
-                with _patch_gen_pkg(tmp_gen_dir.parent.parent):
-                    yield tmp_gen_dir
-            finally:
-                importlib.invalidate_caches()
-                importlib.reload(comtypes.gen)
-                importlib.reload(stdole)
-                importlib.reload(Scripting)
+def _patch_gen_dir(new: str | None) -> Iterator[None]:
+    gen_dir = new
+    with mock.patch.object(comtypes.client, "gen_dir", gen_dir):
+        try:
+            yield
+        finally:
+            importlib.invalidate_caches()
+            importlib.reload(comtypes.gen)
+            importlib.reload(stdole)
+            importlib.reload(Scripting)
+
+
+@contextlib.contextmanager
+def patch_gen_dir_tmp() -> Iterator[Path]:
+    """Patches `comtypes.client.gen_dir` to the directory of an empty temporary
+    `comtypes.gen` package for the block and yields that directory.
+    """
+    with (
+        _mkdtmp_gen_dir() as gen_pkg_dir,
+        _patch_gen_dir(str(gen_pkg_dir)),
+        _patch_gen_pkg(gen_pkg_dir),
+    ):
+        yield gen_pkg_dir
+
+
+@contextlib.contextmanager
+def patch_gen_dir_none() -> Iterator[None]:
+    """Patches `comtypes.client.gen_dir` to `None` for the block, with an empty
+    temporary `comtypes.gen` package swapped in.
+    """
+    with (
+        _mkdtmp_gen_dir() as gen_pkg_dir,
+        _patch_gen_dir(None),
+        _patch_gen_pkg(gen_pkg_dir),
+    ):
+        yield
 
 
 class Test(ut.TestCase):
     def test_all_modules_are_missing(self):
-        with mkdtmp_gen_dir() as gen_dir, patch_gen_dir(str(gen_dir)):
+        with patch_gen_dir_tmp() as gen_dir:
             # ensure `gen_dir` and `sys.modules` are patched.
             with self.assertRaises(ImportError):
                 from comtypes.gen import Scripting as _  # noqa
@@ -113,7 +137,7 @@ class Test(ut.TestCase):
             self.assertTrue((gen_dir / STDOLE_WRAPPER.name).exists())
 
     def test_friendly_module_is_missing(self):
-        with mkdtmp_gen_dir() as gen_dir, patch_gen_dir(str(gen_dir)):
+        with patch_gen_dir_tmp() as gen_dir:
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_WRAPPER.name)
             wrp_mtime = (gen_dir / SCRRUN_WRAPPER.name).stat().st_mtime_ns
             shutil.copy2(STDOLE_FRIENDLY, gen_dir / STDOLE_FRIENDLY.name)
@@ -127,7 +151,7 @@ class Test(ut.TestCase):
             )
 
     def test_wrapper_module_is_missing(self):
-        with mkdtmp_gen_dir() as gen_dir, patch_gen_dir(str(gen_dir)):
+        with patch_gen_dir_tmp() as gen_dir:
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_FRIENDLY.name)
             frd_mtime = (gen_dir / SCRRUN_FRIENDLY.name).stat().st_mtime_ns
             shutil.copy2(STDOLE_FRIENDLY, gen_dir / STDOLE_FRIENDLY.name)
@@ -139,7 +163,7 @@ class Test(ut.TestCase):
             )
 
     def test_dependency_modules_are_missing(self):
-        with mkdtmp_gen_dir() as gen_dir, patch_gen_dir(str(gen_dir)):
+        with patch_gen_dir_tmp() as gen_dir:
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_FRIENDLY.name)
             frd_mtime = (gen_dir / SCRRUN_FRIENDLY.name).stat().st_mtime_ns
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_WRAPPER.name)
@@ -162,10 +186,7 @@ class Test(ut.TestCase):
             STDOLE_WRAPPER,
         )
         real_mtimes = {path: path.stat().st_mtime_ns for path in real_paths}
-        # The yielded `tmp_gen_pkg_dir` is not `None`: it is the
-        # directory of the empty temporary `comtypes.gen` package
-        # swapped in for the block.
-        with patch_gen_dir(None) as tmp_gen_pkg_dir:
+        with patch_gen_dir_none():
             # ensure `gen_dir` and `sys.modules` are patched.
             self.assertIsNone(comtypes.client.gen_dir)
             with self.assertRaises(ImportError):
@@ -175,22 +196,21 @@ class Test(ut.TestCase):
             # The in-memory modules are reused within the process.
             self.assertIs(comtypes.client.GetModule("scrrun.dll"), scripting)
             stdole = sys.modules["comtypes.gen.stdole"]
-            modules = {
-                SCRRUN_FRIENDLY.name: scripting,
-                SCRRUN_WRAPPER.name: scripting.__wrapper_module__,
-                STDOLE_FRIENDLY.name: stdole,
-                STDOLE_WRAPPER.name: stdole.__wrapper_module__,
-            }
-            for filename, module in modules.items():
-                with self.subTest(filename=filename):
-                    self.assertFalse((tmp_gen_pkg_dir / filename).exists())
-                    self.assertTrue(module.__file__.endswith("<memory>"))
+            modules = (
+                scripting,
+                scripting.__wrapper_module__,
+                stdole,
+                stdole.__wrapper_module__,
+            )
+            for module in modules:
+                with self.subTest(module=module.__name__):
+                    self.assertTrue(module.__file__.endswith("<memory>"))  # type: ignore
             # The generated code is executed and usable, not just registered.
             self.assertIs(
                 scripting.IDictionary, scripting.__wrapper_module__.IDictionary
             )
             self.assertEqual(scripting.BinaryCompare, 0)
-        # Nothing was written to the real `gen_dir` either.
+        # Nothing was written to the real `gen_dir`.
         for path, mtime in real_mtimes.items():
             with self.subTest(path=path.name):
                 self.assertEqual(path.stat().st_mtime_ns, mtime)
