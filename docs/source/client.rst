@@ -652,18 +652,18 @@ A Python module has a single namespace, and the generated modules keep
 the original names, so names that were separate in the type library end
 up side by side.  On a collision the later definition wins and the
 earlier one is silently lost.  |comtypes| does not rename anything to
-avoid this, because renaming would break code that already uses the
-current names.
+avoid this.
 
 Enumeration members are the common case.  In the wrapper module the
 members of an enumeration are written as module level constants before
-the enumeration name itself is assigned to ``c_int``:
+the enumeration name itself is assigned to ``c_int``, so a member named
+like its enumeration is overwritten:
 
 .. sourcecode:: python
 
     # values for enumeration 'Foo'
-    ham = 1
-    spam = 2
+    Foo = 1
+    Bar = 2
     Foo = c_int  # enum
 
 An enumeration can have a member with the same name as the enumeration
@@ -683,17 +683,26 @@ one of the two descriptions usable.
 A lost constant can be recovered.  In the wrapper module the
 enumeration members are written before the interface, coclass and
 record definitions, so when a member collides with one of those the
-type definition wins and the constant is the one that is lost.  Its
-value is still available from the enumeration in the friendly module,
-from the overwritten assignment that remains visible in the generated
-wrapper file, or from the documentation of the type library, and it can
-be defined under a name of your own:
+type definition wins and the constant is the one that is lost.  For
+example, if the member ``Bar`` of the enumeration ``Foo`` collides
+with an interface ``Bar``, then ``Bar`` names the interface in the
+generated module, while the member is still reachable through the
+enumeration in the friendly module:
 
 .. sourcecode:: python
 
+    from comtypes.client import CreateObject
     from comtypes.gen import friendlymodule
 
-    MY_CONSTANT = friendlymodule.Foo.Foo
+    # friendlymodule.Bar is the interface class
+    obj = CreateObject(progid, interface=friendlymodule.Bar)
+
+    # the lost constant, brought into your own module
+    Bar = friendlymodule.Foo.Bar
+
+The value is also visible in the overwritten assignment that remains in
+the generated wrapper file, and in the documentation of the type
+library.
 
 Do not assign such a constant back onto the generated module under the
 colliding name: that hides the type definition, and a type is much
