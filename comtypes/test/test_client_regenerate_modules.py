@@ -94,7 +94,7 @@ def _patch_gen_dir(new: str | None) -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def patch_gen_dir_tmp() -> Iterator[Path]:
+def patch_gen_dir_to_tmp() -> Iterator[Path]:
     """Patches `comtypes.client.gen_dir` to the directory of an empty temporary
     `comtypes.gen` package for the block and yields that directory.
     """
@@ -107,7 +107,7 @@ def patch_gen_dir_tmp() -> Iterator[Path]:
 
 
 @contextlib.contextmanager
-def patch_gen_dir_none() -> Iterator[None]:
+def patch_gen_dir_to_none() -> Iterator[None]:
     """Patches `comtypes.client.gen_dir` to `None` for the block, with an empty
     temporary `comtypes.gen` package swapped in.
     """
@@ -121,7 +121,7 @@ def patch_gen_dir_none() -> Iterator[None]:
 
 class Test(ut.TestCase):
     def test_all_modules_are_missing(self):
-        with patch_gen_dir_tmp() as gen_dir:
+        with patch_gen_dir_to_tmp() as gen_dir:
             # ensure `gen_dir` and `sys.modules` are patched.
             with self.assertRaises(ImportError):
                 from comtypes.gen import Scripting as _  # noqa
@@ -137,7 +137,7 @@ class Test(ut.TestCase):
             self.assertTrue((gen_dir / STDOLE_WRAPPER.name).exists())
 
     def test_friendly_module_is_missing(self):
-        with patch_gen_dir_tmp() as gen_dir:
+        with patch_gen_dir_to_tmp() as gen_dir:
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_WRAPPER.name)
             wrp_mtime = (gen_dir / SCRRUN_WRAPPER.name).stat().st_mtime_ns
             shutil.copy2(STDOLE_FRIENDLY, gen_dir / STDOLE_FRIENDLY.name)
@@ -151,7 +151,7 @@ class Test(ut.TestCase):
             )
 
     def test_wrapper_module_is_missing(self):
-        with patch_gen_dir_tmp() as gen_dir:
+        with patch_gen_dir_to_tmp() as gen_dir:
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_FRIENDLY.name)
             frd_mtime = (gen_dir / SCRRUN_FRIENDLY.name).stat().st_mtime_ns
             shutil.copy2(STDOLE_FRIENDLY, gen_dir / STDOLE_FRIENDLY.name)
@@ -163,7 +163,7 @@ class Test(ut.TestCase):
             )
 
     def test_dependency_modules_are_missing(self):
-        with patch_gen_dir_tmp() as gen_dir:
+        with patch_gen_dir_to_tmp() as gen_dir:
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_FRIENDLY.name)
             frd_mtime = (gen_dir / SCRRUN_FRIENDLY.name).stat().st_mtime_ns
             shutil.copy2(SCRRUN_WRAPPER, gen_dir / SCRRUN_WRAPPER.name)
@@ -186,7 +186,7 @@ class Test(ut.TestCase):
             STDOLE_WRAPPER,
         )
         real_mtimes = {path: path.stat().st_mtime_ns for path in real_paths}
-        with patch_gen_dir_none():
+        with patch_gen_dir_to_none():
             # ensure `gen_dir` and `sys.modules` are patched.
             self.assertIsNone(comtypes.client.gen_dir)
             with self.assertRaises(ImportError):
