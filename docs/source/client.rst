@@ -636,6 +636,78 @@ from COM typelibraries.
     writing typelib wrappers to the file system.  The downside is that
     for large type libraries the code generation can take some time.
 
+Name collisions in generated modules
+++++++++++++++++++++++++++++++++++++
+
+A type library keeps the names of its type descriptions (interfaces,
+coclasses, records, aliases, enumerations and modules) at the level of
+the library as a whole, while the members of a description are scoped
+to that description: an enumeration member belongs to its enumeration,
+and a constant belongs to its module.  The same name can therefore
+appear in different scopes without being a conflict.  See `ITypeLib
+<https://learn.microsoft.com/en-us/windows/win32/api/oaidl/nn-oaidl-itypelib>`_
+for what a type library contains.
+
+A Python module has a single namespace, and the generated modules keep
+the original names, so names that were separate in the type library end
+up side by side.  On a collision the later definition wins and the
+earlier one is silently lost.  |comtypes| does not rename anything to
+avoid this.
+
+Enumeration members are the common case.  In the wrapper module the
+members of an enumeration are written as module level constants before
+the enumeration name itself is assigned to ``c_int``, so a member named
+like its enumeration is overwritten:
+
+.. sourcecode:: python
+
+    # values for enumeration 'Foo'
+    Foo = 1
+    Bar = 2
+    Foo = c_int  # enum
+
+An enumeration can have a member with the same name as the enumeration
+itself, as reported for ``SymTagEnum`` in the type library of
+``msdia71.dll``.  Its member survives in the friendly module, where
+each enumeration becomes a class and its members become attributes of
+that class, so the member is available as ``Foo.Foo``, and two
+enumerations that use the same member name keep it as ``Foo.Member``
+and ``Bar.Member``.  Prefer the friendly module for type libraries like
+this.  In the wrapper module the overwritten name is simply lost.
+
+Collisions that do not involve enumeration members are not separated by
+the friendly module either: a module constant that shares its name with
+an interface, coclass or record can make generation fail, or leave only
+one of the two descriptions usable.
+
+A lost constant can be recovered.  In the wrapper module the
+enumeration members are written before the interface, coclass and
+record definitions, so when a member collides with one of those the
+type definition wins and the constant is the one that is lost.  For
+example, if the member ``Bar`` of the enumeration ``Foo`` collides
+with an interface ``Bar``, then ``Bar`` names the interface in the
+generated module, while the member is still reachable through the
+enumeration in the friendly module:
+
+.. sourcecode:: python
+
+    from comtypes.client import CreateObject
+    from comtypes.gen import friendlymodule
+
+    # friendlymodule.Bar is the interface class
+    obj = CreateObject(progid, interface=friendlymodule.Bar)
+
+    # the lost constant, brought into your own module
+    Bar = friendlymodule.Foo.Bar
+
+The value is also visible in the overwritten assignment that remains in
+the generated wrapper file, and in the documentation of the type
+library.
+
+Do not assign such a constant back onto the generated module under the
+colliding name: that hides the type definition, and a type is much
+harder to replace by hand than a constant.
+
 Examples
 ++++++++
 
