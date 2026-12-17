@@ -1,6 +1,32 @@
 Comtypes CHANGELOG
 ==================
 
+Release 1.5.1
+-------------
+* Add ``IMallocSpy`` interface and ``mallocspy`` target to ``find_memleak`` for exact COM leak detection. By @junkmd.
+* Add ``private_usage`` target to ``find_memleak`` to enrich leak detection. By @junkmd.
+* Add self-test to ``find_memleak`` to reduce false positives from probe warmup. By @junkmd.
+* Choose the right ``find_memleak`` target for each server test. By @junkmd.
+* Fix duplicate ``HRESULT_FROM_WIN32`` and wrong handling of error code ``0``. By @junkmd.
+* Improve ``VT_RECORD`` type checking. By @junkmd.
+* Improve ``Structure``/``Union`` parsing. By @junkmd.
+* Add tests for indexed and parameterized properties. By @junkmd.
+* Expand test coverage for coclass-typed COM member parameters and results. By @junkmd.
+* Add tests for error handling in ``COMObject`` methods. By @junkmd.
+* Restore typed ``SAFEARRAY`` after ``SafeArrayCopy`` at call sites. By @junkmd.
+* Revive ``AvmcIfc`` test server to enable dead tests on CI. By @junkmd.
+* Replace ``Union``/``Optional`` type hints with PEP 604 ``X | Y`` syntax. By @junkmd.
+* Reorganize ``automation``, ``typeinfo``, and ``recordinfo`` module dependency structure and rename internal modules. By @junkmd.
+* Fix spelling of ``successful`` in client docs. By @Rohit-Singh-01.
+* Delint ``E713`` in ``comtypes/server/register.py``. By @jeanluyac-sketch.
+* Improve test coverage for borrowed pointer behavior and ``[out]`` record ownership in lifetime tests. By @junkmd.
+* Fix typos in comments, docstrings and docs. By @jeanluyac-sketch.
+* Enable previously commented-out assertions in ``test_DISPPARAMS``. By @jeanluyac-sketch.
+* Use ``_compointer_meta`` directly instead of ``type(_compointer_base)``. By @jeanluyac-sketch.
+* Remove dead early return in ``_coclass_meta.__new__``. By @jeanluyac-sketch.
+* Use unsigned ``BYTE`` for ``GUID.Data4`` on all supported Python versions. By @jeanluyac-sketch.
+* Add type annotations to ``client.dynamic.Dispatch``. By @jeanluyac-sketch.
+
 Release 1.5.0
 --------------
 * Bump GitHub Actions dependencies. By @junkmd.
