@@ -283,6 +283,69 @@ This is the IDL definition, slightly simplified (from Microsoft's
             ]
 
 
+The ``IDispatch`` interface and dispinterfaces
+++++++++++++++++++++++++++++++++++++++++++++++
+
+`IDispatch <https://learn.microsoft.com/en-us/windows/win32/api/oaidl/nn-oaidl-idispatch>`_
+is the interface behind Automation, used by scriptable applications such as
+Excel and Word.  Besides the direct ("vtable") method slots described above,
+it lets a caller invoke a member by number: the member's *dispid* is passed to
+``IDispatch::Invoke``.  Two kinds of interface build on it:
+
+- A `dual interface <https://learn.microsoft.com/en-us/windows/win32/midl/dual>`_
+  exposes its members both through ``IDispatch`` and directly through the
+  vtable.
+- A `dispinterface <https://learn.microsoft.com/en-us/windows/win32/midl/dispinterface>`_
+  exposes its members only through ``IDispatch``.
+
+In both cases the vtable contains the ``IUnknown`` and ``IDispatch`` slots.
+The difference is whether the interface's own members add further slots after
+them.  |comtypes| describes the two kinds differently:
+
+- A dual interface is described with ``_methods_`` only.  Its members are
+  ``COMMETHOD`` entries, each carrying its ``dispid`` in the idlflags, and the
+  generated Python members call through the vtable slots.
+- A dispinterface is described with an empty ``_methods_`` list *and* a
+  ``_disp_methods_`` list.  The empty ``_methods_`` records that the interface
+  adds no vtable slots of its own, so ``_disp_methods_`` does not replace it.
+  Each entry in ``_disp_methods_`` is a ``DISPMETHOD`` or ``DISPPROPERTY`` with
+  a ``dispid`` in its idlflags, and the generated Python member calls
+  ``Invoke`` with that dispid.  The name is not looked up with
+  ``GetIDsOfNames``.
+
+To write a dispinterface by hand, subclass ``IDispatch`` (from
+``comtypes.automation``).  ``DISPMETHOD``, ``DISPPROPERTY`` and ``dispid`` are
+imported from ``comtypes``.  The interface below is made up, so use the IID,
+dispids and members of the real object you are describing:
+
+.. sourcecode:: python
+
+    from ctypes import c_int
+    from comtypes import BSTR, DISPMETHOD, DISPPROPERTY, GUID, dispid
+    from comtypes.automation import IDispatch
+
+    class ICounter(IDispatch):
+        _iid_ = GUID("{12345678-1234-1234-1234-123456789012}")
+        _methods_ = []
+        _disp_methods_ = [
+            DISPPROPERTY([dispid(1)], BSTR, "Name"),
+            DISPPROPERTY([dispid(2), "readonly"], c_int, "Count"),
+            DISPMETHOD([dispid(3)], None, "Increment", (["in"], c_int, "step")),
+        ]
+
+With a ``POINTER(ICounter)`` instance named ``counter``, you can then write
+``counter.Name = "clicks"``, ``counter.Increment(2)`` and ``counter.Count``.
+
+Two limits apply when you call a dispinterface:
+
+- The declared argument and return types are mostly descriptive.  Arguments are
+  converted to ``VARIANT`` values for ``Invoke`` without being checked against
+  the declaration.  The exception on the return side: if a ``DISPMETHOD``
+  without property flags declares ``POINTER(SomeInterface)`` as its return
+  type, the result is queried for that interface.
+- ``Invoke`` does not support named arguments yet.  Pass them by position.
+
+
 Using COM interfaces
 ********************
 
