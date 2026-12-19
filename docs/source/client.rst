@@ -502,7 +502,7 @@ Typelibraries
 *************
 
 Troubleshooting Stale or Broken Generated Modules
-===============================================
++++++++++++++++++++++++++++++++++++++++++++++++++
 
 `comtypes` generates Python modules from type libraries and caches them on disk inside the ``comtypes.gen`` package directory.
 
