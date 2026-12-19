@@ -501,6 +501,25 @@ and passes it as second parameter to the ``GetEvents()`` function:
 Typelibraries
 *************
 
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+`comtypes` generates Python modules from type libraries and caches them on disk inside the ``comtypes.gen`` package directory.
+
+When Regeneration Happens Automatically
+---------------------------------------
+When a module is loaded through :func:`comtypes.client.GetModule` (including indirectly through :func:`comtypes.client.CreateObject` and similar entry points), `comtypes` checks whether the generated module exists and is up to date. If a generated module is missing, broken (e.g., resulting in persistent `ImportError`, `NameError`, or `SyntaxError`), or out of date after updating the target application or upgrading `comtypes`, `comtypes` will automatically regenerate it.
+
+Clearing the Cache
+------------------
+While regeneration often happens automatically, manual cache clearing is sometimes necessary. The supported way to delete cached modules is to run:
+
+.. code-block:: shell
+
+    py -m comtypes.clear_cache
+
+This removes files from both candidate cache locations. Deleting only one location can leave a stale module importable from the other, preventing correct regeneration.
+
 Accessing type libraries
 ++++++++++++++++++++++++
 
