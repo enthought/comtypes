@@ -394,6 +394,11 @@ class IDispatch(IUnknown):
                     excepinfo.dwHelpContext,
                     excepinfo.scode,
                 )
+                # The caller must free the strings in EXCEPINFO.  Assigning to a
+                # BSTR field frees the string it held.
+                excepinfo.bstrDescription = None  # type: ignore
+                excepinfo.bstrSource = None  # type: ignore
+                excepinfo.bstrHelpFile = None  # type: ignore
                 raise COMError(hr, text, details)
             elif hr == hresult.DISP_E_PARAMNOTFOUND:
                 # MSDN says: You get the error DISP_E_PARAMNOTFOUND

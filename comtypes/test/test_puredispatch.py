@@ -3,8 +3,9 @@ import unittest as ut
 import winreg
 
 import comtypes.client
-from comtypes import GUID, typeinfo
+from comtypes import GUID, COMError, hresult, typeinfo
 from comtypes.automation import IDispatch
+from comtypes.test.find_memleak import find_memleak
 
 MSI_TLIB = typeinfo.LoadTypeLibEx("msi.dll")
 comtypes.client.GetModule(MSI_TLIB)
@@ -96,3 +97,21 @@ class Test_Installer(ut.TestCase):
         # assert the return value.
         with self.assertRaises(TypeError):
             inst.ProductState(Product=pdcode)  # type: ignore
+
+    def test_failed_invoke_does_not_leak(self):
+        inst = comtypes.client.CreateObject(
+            "WindowsInstaller.Installer", interface=msi.Installer
+        )
+
+        def open_missing_database():
+            with self.assertRaises(COMError) as cm:
+                inst.OpenDatabase("nonexistent.msi", 0)
+            return cm.exception
+
+        err = open_missing_database()
+        self.assertEqual(err.hresult, hresult.DISP_E_EXCEPTION)
+        description, source, *_ = err.details
+        self.assertIn("OpenDatabase", description)
+        self.assertTrue(source)
+        leaked = find_memleak(open_missing_database, (10, 10), target="mallocspy")
+        self.assertFalse(leaked, f"Leaks {leaked} bytes")
