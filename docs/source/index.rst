@@ -10,7 +10,8 @@ later, it is also available for Python 2.4 as separate download.
 While the `pywin32 <https://pypi.org/project/pywin32/>`_ package
 contains superior client side support for *dispatch based* COM
 interfaces, it is not possible to access *custom* COM interfaces
-unless they are wrapped in C++-code.
+unless they are wrapped in C++-code.  For using the two packages
+together, see :doc:`alongside_pywin32`.
 
 The |comtypes| package makes it easy to access and implement both
 custom and dispatch based COM interfaces.
@@ -25,6 +26,7 @@ Functionalities
     :maxdepth: 1
 
     client
+    alongside_pywin32
     server
     com_interfaces
     npsupport
