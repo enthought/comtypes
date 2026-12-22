@@ -27,47 +27,57 @@ project that already depends on it can keep using it there, and use
 Similar code is not interchangeable
 ***********************************
 
-Code for the two libraries can look the same:
+Code for the two libraries can look the same, but the objects behind
+it are different.  ``dic_ct`` is a |comtypes| interface pointer, and
+``dic_pw`` is a ``pywin32`` wrapper object.  Code that works with one
+may not work with the other, even when the COM object is the same:
 
-.. sourcecode:: python
+.. sourcecode:: pycon
 
-    import comtypes.client
-    import win32com.client
+    >>> import comtypes.client
+    >>> import win32com.client
+    >>> dic_ct = comtypes.client.CreateObject("Scripting.Dictionary")
+    >>> dic_ct.Add("key", 1)  # returns the HRESULT
+    0
+    >>> dic_ct.Item["key"]
+    1
+    >>> dic_pw = win32com.client.Dispatch("Scripting.Dictionary")
+    >>> dic_pw.Add("key", 1)
+    >>> dic_pw.Item("key")
+    1
+    >>> dic_pw.Item["key"]
+    Traceback (most recent call last):
+      ...
+    TypeError: 'method' object is not subscriptable
 
-    dic_ct = comtypes.client.CreateObject("Scripting.Dictionary")
-    dic_ct.Add("key", 1)
-
-    dic_pw = win32com.client.Dispatch("Scripting.Dictionary")
-    dic_pw.Add("key", 1)
-
-The objects behind it are different.  ``dic_ct`` is a |comtypes|
-interface pointer, and ``dic_pw`` is a ``pywin32`` wrapper object.  Code
-that works with one may not work with the other, even when the COM
-object is the same.  For example, ``dic_ct.Item["key"]`` returns ``1``,
-while ``dic_pw.Item["key"]`` raises a ``TypeError``.
+The ``0`` after the |comtypes| ``Add`` call is the ``HRESULT`` the
+method returned.
 
 
 Using both in one project
 *************************
 
 Choose one library to be responsible for each COM object.  Create the
-object, call its methods and release it with that library only.
+object and call its methods with that library only.
 
 Pass plain data between the two sides, such as strings and numbers, and
 not COM objects:
 
-.. sourcecode:: python
+.. sourcecode:: pycon
 
-    import comtypes.client
-    import win32com.client
+    >>> import comtypes.client
+    >>> import win32com.client
+    >>> fso = comtypes.client.CreateObject("Scripting.FileSystemObject")
+    >>> path = fso.GetFolder("C:\\").Path
+    >>> path
+    'C:\\'
+    >>> dic = win32com.client.Dispatch("Scripting.Dictionary")
+    >>> dic.Add("path", path)
+    >>> dic.Item("path")
+    'C:\\'
 
-    # comtypes is responsible for this object.
-    fso = comtypes.client.CreateObject("Scripting.FileSystemObject")
-    path = fso.GetFolder("C:\\").Path  # a plain ``str``
-
-    # pywin32 is responsible for this one.
-    dic = win32com.client.Dispatch("Scripting.Dictionary")
-    dic.Add("path", path)
+Here |comtypes| is responsible for ``fso``, ``pywin32`` for ``dic``,
+and only the string ``path`` crosses between them.
 
 Do not pass ``fso`` itself to ``dic.Add``.  An object that belongs to
 one library is not a COM object for the other.  The call may raise an
