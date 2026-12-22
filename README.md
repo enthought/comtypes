@@ -45,13 +45,9 @@ None of these packages, however, are required in order to run `comtypes`.
 
 The [GitHub repository](https://github.com/enthought/comtypes) is used for tracking issues, reporting bugs, and contributing to the codebase and documentation.
 
-## For Enterprise
+## Security
 
-Available as part of the Tidelift Subscription.
-
-This project and the maintainers of thousands of other packages are working with Tidelift to deliver one enterprise subscription that covers all of the open source you use.
-
-[Learn more](https://tidelift.com/subscription/pkg/pypi-comtypes?utm_source=pypi-comtypes&utm_medium=referral&utm_campaign=github).
+To report a security vulnerability, please use GitHub private vulnerability reporting for this repository. See [SECURITY.md](SECURITY.md) for details.
 
 ## Frequently Asked Questions
 
