@@ -1,9 +1,11 @@
+import os
 import unittest
 from ctypes import Structure, Union, byref, pointer, sizeof
 
 from comtypes import GUID, typeinfo
 from comtypes.client import GetModule
 from comtypes.recordinfo import SupportsRecordInfo
+from comtypes.test.find_memleak import find_memleak
 
 ComtypesCppTestSrvLib_GUID = "{07D2AEE5-1DF8-4D2C-953A-554ADFD25F99}"
 
@@ -147,3 +149,24 @@ class Test_IRecordInfo(unittest.TestCase):
         self.assertEqual(dst_rec.question, "foo")
         self.assertEqual(dst_rec.answer, 3)
         self.assertEqual(dst_rec.needs_clarification, True)
+
+
+class Test_IRecordInfo_GetFieldNames(unittest.TestCase):
+    def _create_recordinfo(self) -> typeinfo.IRecordInfo:
+        tlib = typeinfo.LoadTypeLibEx(
+            os.path.join(os.path.dirname(__file__), "TestComServer.tlb")
+        )
+        for index in range(tlib.GetTypeInfoCount()):
+            ti = tlib.GetTypeInfo(index)
+            if ti.GetTypeAttr().typekind == typeinfo.TKIND_RECORD:
+                return typeinfo.GetRecordInfoFromTypeInfo(ti)
+        self.fail("No record type found in TestComServer.tlb")
+
+    def test_GetFieldNames_releases_bstrs(self):
+        ri = self._create_recordinfo()
+
+        def get_field_names():
+            self.assertEqual(ri.GetFieldNames(), ["red", "green", "blue"])
+
+        leaked = find_memleak(get_field_names, (10, 10), target="mallocspy")
+        self.assertFalse(leaked, f"Leaks {leaked} bytes")
