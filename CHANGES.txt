@@ -1,6 +1,51 @@
 Comtypes CHANGELOG
 ==================
 
+Release 1.5.1
+-------------
+* Add ``IMallocSpy`` interface and ``mallocspy`` target to ``find_memleak`` for exact COM leak detection. By @junkmd.
+* Add ``private_usage`` target to ``find_memleak`` to enrich leak detection. By @junkmd.
+* Add self-test to ``find_memleak`` to reduce false positives from probe warmup. By @junkmd.
+* Choose the right ``find_memleak`` target for each server test. By @junkmd.
+* Fix duplicate ``HRESULT_FROM_WIN32`` and wrong handling of error code ``0``. By @junkmd.
+* Improve ``VT_RECORD`` type checking. By @junkmd.
+* Improve ``Structure``/``Union`` parsing. By @junkmd.
+* Add tests for indexed and parameterized properties. By @junkmd.
+* Expand test coverage for coclass-typed COM member parameters and results. By @junkmd.
+* Add tests for error handling in ``COMObject`` methods. By @junkmd.
+* Restore typed ``SAFEARRAY`` after ``SafeArrayCopy`` at call sites. By @junkmd.
+* Revive ``AvmcIfc`` test server to enable dead tests on CI. By @junkmd.
+* Replace ``Union``/``Optional`` type hints with PEP 604 ``X | Y`` syntax. By @junkmd.
+* Reorganize ``automation``, ``typeinfo``, and ``recordinfo`` module dependency structure and rename internal modules. By @junkmd.
+* Fix spelling of ``successful`` in client docs. By @Rohit-Singh-01.
+* Delint ``E713`` in ``comtypes/server/register.py``. By @jeanluyac-sketch.
+* Improve test coverage for borrowed pointer behavior and ``[out]`` record ownership in lifetime tests. By @junkmd.
+* Fix typos in comments, docstrings and docs. By @jeanluyac-sketch.
+* Enable previously commented-out assertions in ``test_DISPPARAMS``. By @jeanluyac-sketch.
+* Use ``_compointer_meta`` directly instead of ``type(_compointer_base)``. By @jeanluyac-sketch.
+* Remove dead early return in ``_coclass_meta.__new__``. By @jeanluyac-sketch.
+* Use unsigned ``BYTE`` for ``GUID.Data4`` on all supported Python versions. By @jeanluyac-sketch.
+* Add type annotations to ``client.dynamic.Dispatch``. By @jeanluyac-sketch.
+* Modernize ``_compointer_base.value`` to the ``@property`` style. By @jeanluyac-sketch.
+* Return an owning, detached ``ITypeComp`` pointer from ``ITypeComp::Bind``. By @junkmd.
+* Remove unused ruff ``per-file-ignores`` entries. By @andretorresdg.
+* Remove ruff ``per-file-ignores`` entries that no longer suppress anything. By @jeanluyac-sketch.
+* Generate every dimension of multi-dimensional fixed-size arrays (``VT_CARRAY``) instead of raising ``IndexError`` in ``GetModule``. By @gntech.
+* Add rectangular multidimensional ``SAFEARRAY`` creation from nested sequences, retaining dimensions when copied into a ``VARIANT``. By @junkmd.
+* Replace ``PROCESS_MEMORY_COUNTERS.dump`` with ``__repr__`` on the memory counter structures. By @jeanluyac-sketch.
+* Make ``SAFEARRAY`` creation failure-safe and fix the silently ignored lower bound in ``create_from_ndarray``. By @junkmd.
+* Fix creating a ``VARIANT`` ``SAFEARRAY`` from a NumPy ``ndarray``. By @levox00.
+* Prevent filename leaks from ``IPersistFile.GetCurFile`` and ``STRRET`` out parameters, with an ``IShellFolder`` test. By @junkmd.
+* Fix ``named_property.__set__`` signature so assigning to a parameterized property raises ``AttributeError``. By @teeps-heisenberg.
+* Use ``logging.NullHandler`` instead of the home-grown one, keeping ``comtypes.NullHandler`` as an alias. By @shyup2004-arch.
+* Remove the dead ``urlhistory`` test and its type library. By @jeanluyac-sketch.
+* Document name collisions in generated modules. By @Rohit-Singh-01.
+* Pin in-memory module generation when ``gen_dir`` is ``None`` with a test. By @junkmd.
+* Document ``IDispatch`` and dispinterfaces. By @akx-vishnu.
+* Free the ``EXCEPINFO`` strings after a failed ``IDispatch.Invoke``. By @elajeff.
+* Document using ``comtypes`` alongside ``pywin32``. By @andrewcb22.
+* Remove Tidelift references and point security reporting to GitHub. By @junkmd.
+
 Release 1.5.0
 --------------
 * Bump GitHub Actions dependencies. By @junkmd.
