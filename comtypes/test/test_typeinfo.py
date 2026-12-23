@@ -99,13 +99,13 @@ class Test(unittest.TestCase):
 
     def test_GetNames_releases_bstrs(self):
         tlib = LoadTypeLibEx("scrrun.dll")
-        ti = tlib.GetTypeInfoOfGuid(GUID("{42C642C1-97E1-11CF-978F-00A02463E06F}"))
+        IID_IDictionary = GUID("{42C642C1-97E1-11CF-978F-00A02463E06F}")
+        ti = tlib.GetTypeInfoOfGuid(IID_IDictionary)
         (memid,) = ti.GetIDsOfNames("Add")
 
         def get_names():
             self.assertEqual(ti.GetNames(memid, 32), ["Add", "Key", "Item"])
 
-        get_names()
         leaked = find_memleak(get_names, (10, 10), target="mallocspy")
         self.assertFalse(leaked, f"Leaks {leaked} bytes")
 
