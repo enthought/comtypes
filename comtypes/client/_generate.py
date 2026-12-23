@@ -197,7 +197,8 @@ def _create_module(modulename: str, code: str) -> types.ModuleType:
         import comtypes.gen as g
 
         mod = types.ModuleType(modulename)
-        abs_gen_path = os.path.abspath(g.__path__[0])  # type: ignore
+        # `__path__` is empty if the package exists only in memory.
+        abs_gen_path = os.path.abspath(g.__path__[0]) if g.__path__ else ""  # type: ignore
         mod.__file__ = os.path.join(abs_gen_path, "<memory>")
         exec(code, mod.__dict__)
         sys.modules[modulename] = mod

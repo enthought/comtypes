@@ -215,6 +215,12 @@ class Test(ut.TestCase):
             with self.subTest(path=path.name):
                 self.assertEqual(path.stat().st_mtime_ns, mtime)
 
+    def test_gen_dir_none_with_empty_gen_path(self):
+        with patch_gen_dir_to_none(), mock.patch.object(comtypes.gen, "__path__", []):
+            scripting = comtypes.client.GetModule("scrrun.dll")
+            self.assertEqual(scripting.__file__, "<memory>")
+            self.assertEqual(scripting.BinaryCompare, 0)
+
 
 if __name__ == "__main__":
     ut.main()
