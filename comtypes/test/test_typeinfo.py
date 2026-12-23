@@ -7,6 +7,7 @@ from _ctypes import COMError
 from ctypes.wintypes import MAX_PATH
 
 from comtypes import GUID, hresult, typeinfo
+from comtypes.test.find_memleak import find_memleak
 from comtypes.typeinfo import (
     GetModuleFileName,
     LoadRegTypeLib,
@@ -95,6 +96,18 @@ class Test(unittest.TestCase):
         self.assert_tlibattr_equal(c_tlib, tlib)
         self.assertEqual(c_ti, ti)
         self.assertEqual(IID_IFile, ti.GetTypeAttr().guid)
+
+    def test_GetNames_releases_bstrs(self):
+        tlib = LoadTypeLibEx("scrrun.dll")
+        IID_IDictionary = GUID("{42C642C1-97E1-11CF-978F-00A02463E06F}")
+        ti = tlib.GetTypeInfoOfGuid(IID_IDictionary)
+        (memid,) = ti.GetIDsOfNames("Add")
+
+        def get_names():
+            self.assertEqual(ti.GetNames(memid, 32), ["Add", "Key", "Item"])
+
+        leaked = find_memleak(get_names, (10, 10), target="mallocspy")
+        self.assertFalse(leaked, f"Leaks {leaked} bytes")
 
     def test_pure_dispatch_ITypeInfo(self):
         tlib = LoadTypeLibEx("msi.dll")

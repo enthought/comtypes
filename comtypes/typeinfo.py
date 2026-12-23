@@ -390,7 +390,12 @@ class ITypeInfo(IUnknown):
         names = (BSTR * count)()
         cnames = ctypes.c_uint()
         self.__com_GetNames(memid, names, count, byref(cnames))  # type: ignore
-        return names[: cnames.value]
+        try:
+            result = names[: cnames.value]
+        finally:
+            for i in range(cnames.value):
+                names[i] = None
+        return result
 
     def GetIDsOfNames(self, *names: str) -> list[int]:
         """Maps function and argument names to identifiers"""
