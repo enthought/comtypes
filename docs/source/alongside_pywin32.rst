@@ -98,7 +98,9 @@ the modules have a different shape.  The examples below use the same
 the type library GUID, and a friendly module such as
 ``comtypes.gen.Scripting``.  The friendly module contains the interface
 classes, coclasses, constants, structures, and enumerations of the type
-library.
+library.  :func:`GetModule` takes a ``(libid, major, minor, lcid)``
+tuple, or a string naming a file that contains a type library, such as
+``GetModule("scrrun.dll")``.
 
 .. sourcecode:: pycon
 
