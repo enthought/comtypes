@@ -84,4 +84,129 @@ one library is not a COM object for the other.  The call may raise an
 error, or it may succeed and store a value that is not the object.
 
 
+Modules generated from a type library
+*************************************
+
+Both libraries generate Python modules from a COM type library, but
+the modules have a different shape.  The examples below use the same
+``Scripting`` type library on both sides.
+
+|comtypes|
+----------
+
+:func:`GetModule` generates two modules: a wrapper module named after
+the type library GUID, and a friendly module such as
+``comtypes.gen.Scripting``.  The friendly module contains the interface
+classes, coclasses, constants, structures, and enumerations of the type
+library.  :func:`GetModule` takes a ``(libid, major, minor, lcid)``
+tuple, or a string naming a file that contains a type library, such as
+``GetModule("scrrun.dll")``.
+
+.. sourcecode:: pycon
+
+    >>> from comtypes.client import CreateObject, GetModule
+    >>> GetModule(("{420B2830-E718-11CF-893D-00A0C9054228}", 1, 0, 0))
+    <module 'comtypes.gen.Scripting' ...>
+    >>> from comtypes.gen import Scripting
+    >>> Scripting.BinaryCompare
+    0
+    >>> dic = CreateObject(Scripting.Dictionary,
+    ...                    interface=Scripting.IDictionary)
+    >>> dic
+    <POINTER(IDictionary) ptr=... at ...>
+    >>> dic.Add("key", 1)  # returns the HRESULT
+    0
+    >>> dic("key")
+    1
+
+The friendly module may not exist before it is generated, so importing
+it can fail.  Call :func:`GetModule` first to make sure it exists, and
+then import it with a static ``import`` statement.  Static type
+analysis can use that import, but not a module held in a variable from
+the return value of :func:`GetModule`.  See :doc:`type_checking`.
+
+Calling a coclass directly, as in ``Scripting.Dictionary()``, does not
+give a pointer to a COM interface.  It gives an instance of
+``Dictionary``, a subclass of ``comtypes.CoClass``, which is the server
+side shape for implementing a COM object in Python and does not suit
+client use.  For client use, pass the coclass to :func:`CreateObject`
+as above.
+
+When a type library defines custom interfaces, which derive from
+``IUnknown`` and not from ``IDispatch``, :func:`GetModule` also
+generates interface classes for them that a client can use.  See
+:doc:`com_interfaces`.  For example, ``IUIAutomation`` in the UI
+Automation type library is a custom interface:
+
+.. sourcecode:: pycon
+
+    >>> GetModule("UIAutomationCore.dll")
+    <module 'comtypes.gen.UIAutomationClient' ...>
+    >>> from comtypes.gen import UIAutomationClient
+    >>> CreateObject(UIAutomationClient.CUIAutomation,
+    ...              interface=UIAutomationClient.IUIAutomation)
+    <POINTER(IUIAutomation) ptr=... at ...>
+
+``pywin32``
+-----------
+
+``win32com.client.gencache.EnsureModule`` generates the support module
+if necessary, imports it, and returns it.  Its arguments are in the
+order ``(typelibCLSID, lcid, major, minor)``, which differs from the
+|comtypes| tuple.  The module can also be obtained with
+``GetModuleForProgID``, ``GetModuleForCLSID``, or
+``GetModuleForTypelib``.
+
+.. sourcecode:: pycon
+
+    >>> from win32com.client import constants, gencache
+    >>> mod = gencache.EnsureModule(
+    ...     "{420B2830-E718-11CF-893D-00A0C9054228}", 0, 1, 0)
+    >>> mod
+    <module 'win32com.gen_py.420B2830-...x0x1x0' ...>
+    >>> constants.BinaryCompare
+    0
+    >>> dic = mod.Dictionary()
+    >>> dic
+    <win32com.gen_py.None.Dictionary>
+    >>> dic.Add("key", 1)
+    >>> dic("key")
+    1
+
+The generated module is named after the type library GUID, and not
+needing to know that name is a design goal of ``pywin32``.  The name
+starts with a digit and contains hyphens, so it cannot be written in an
+``import`` statement, and the static import and use as a type that the
+|comtypes| friendly module allows do not work in the same form here.
+
+When the generated module is imported, as ``EnsureModule`` does, its
+constants are registered in ``win32com.client.constants`` and can be
+read as in ``constants.BinaryCompare``.  Constants from different type
+libraries are merged into that one place.
+
+Even when a type library defines custom interfaces, the generated
+module contains no client side class for them.  The coclass is there,
+but calling it fails:
+
+.. sourcecode:: pycon
+
+    >>> mod = gencache.EnsureModule(
+    ...     "{944DE083-8FB8-45CF-BCB7-C477ACB2F897}", 0, 1, 0)
+    >>> mod.CUIAutomation
+    <class 'win32com.gen_py.944DE083-...x0x1x0.CUIAutomation'>
+    >>> mod.CUIAutomation()
+    Traceback (most recent call last):
+      ...
+    pywintypes.com_error: (-2147467262, 'No such interface supported', None, None)
+
+This comes from the design of each library.  ``pywin32`` is built
+around ``IDispatch``: the classes it generates call methods through
+``IDispatch``, and calling a generated coclass creates the object and
+asks it for ``IDispatch``.  ``CUIAutomation`` implements the custom
+``IUIAutomation`` interface and not ``IDispatch``, so the request fails
+with ``E_NOINTERFACE``.  |comtypes| is built on ``ctypes`` and calls the
+methods of an interface through its vtable, so a client can use an
+interface that does not support ``IDispatch``.
+
+
 .. |comtypes| replace:: ``comtypes``
