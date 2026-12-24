@@ -1,7 +1,6 @@
 import unittest
 
 from comtypes import GUID, CoCreateInstance
-from comtypes.automation import DISPATCH_PROPERTYGET
 from comtypes.client import CreateObject, GetModule
 
 MSCORLIB_LIBID = "{BED7F4EA-1A96-11D2-8F08-00A0C9A6186D}"
@@ -66,12 +65,12 @@ class Test_ArrayList(unittest.TestCase):
         with self.assertRaises(AttributeError):
             obj.Add
         with self.assertRaises(AttributeError):
-            obj.Count
+            obj.Contains
         # Calling by name through the inherited `IDispatch` works.
         (add_id,) = obj.GetIDsOfNames("Add")
-        (count_id,) = obj.GetIDsOfNames("Count")
+        (contains_id,) = obj.GetIDsOfNames("Contains")
         self.assertEqual(obj.Invoke(add_id, "foo"), 0)
-        self.assertEqual(obj.Invoke(count_id, _invkind=DISPATCH_PROPERTYGET), 1)
+        self.assertTrue(obj.Invoke(contains_id, "foo"))
 
 
 if __name__ == "__main__":
