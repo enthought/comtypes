@@ -22,6 +22,12 @@ def PTR(typ: _PT) -> typedesc.PointerType[_PT]:
     return typedesc.PointerType(typ, sizeof(c_void_p) * 8, alignment(c_void_p) * 8)
 
 
+def _to_class_name(coclass_name: str) -> str:
+    # The name of a coclass can start with a digit, but the name of the class in
+    # the generated module cannot.
+    return f"_{coclass_name}" if coclass_name[:1].isdigit() else coclass_name
+
+
 # basic C data types, with size and alignment in bits
 char_type = typedesc.FundamentalType("char", 8, 8)
 schar_type = typedesc.FundamentalType("signed char", 8, 8)
@@ -580,7 +586,9 @@ class Parser:
         tlibattr = tinfo.GetContainingTypeLib()[0].GetLibAttr()
         clsid = str(ta.guid)
         idlflags = self.coclass_type_flags(ta.wTypeFlags)
-        coclass = typedesc.CoClass(coclass_name, clsid, idlflags, tlibattr, doc)
+        coclass = typedesc.CoClass(
+            _to_class_name(coclass_name), clsid, idlflags, tlibattr, doc
+        )
         self._register(coclass_name, coclass)
 
         for i in range(ta.cImplTypes):
@@ -710,7 +718,9 @@ class Parser:
         size = ta.cbSizeInstance * 8
         align = ta.cbAlignment * 8
         docs = tlib.GetDocumentation(-1)[:2]
-        typ = typedesc.External(tlib, name, size, align, docs)
+        is_coclass = ta.typekind == typeinfo.TKIND_COCLASS
+        symbol_name = _to_class_name(name) if is_coclass else name
+        typ = typedesc.External(tlib, symbol_name, size, align, docs)
         self._register(name, typ, tlib)
         return typ
 
