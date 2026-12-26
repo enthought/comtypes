@@ -1,12 +1,14 @@
 import os
+import sys
 import tempfile
 import unittest as ut
 from ctypes import byref
 from pathlib import Path
+from unittest import mock
 
 import comtypes.client
+import comtypes.gen
 from comtypes import GUID, automation, typeinfo
-from comtypes.test.test_client_regenerate_modules import patch_gen_dir_to_none
 
 # The type library that defines `IUnknown`, the base of `IMyInterface`.
 STDOLE_TLB = "stdole2.tlb"
@@ -21,6 +23,14 @@ class Test_CoClassName(ut.TestCase):
         os.chdir(td.name)
         self.typelib_path = Path(td.name) / "test.tlb"
         self.other_typelib_path = Path(td.name) / "other.tlb"
+        # Keep the generated modules in memory and drop them after the test.
+        for patcher in (
+            mock.patch.object(comtypes.client, "gen_dir", None),
+            mock.patch.dict(sys.modules),
+            mock.patch.dict(vars(comtypes.gen)),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def _create_typelib(self, coclass_name: str) -> GUID:
         """Creates a type library that has an `IMyInterface` interface and a
@@ -60,9 +70,8 @@ class Test_CoClassName(ut.TestCase):
     def _test_coclass(self, name_in_typelib: str, name_in_module: str):
         clsid = self._create_typelib(name_in_typelib)
         self._create_other_typelib(clsid)
-        with patch_gen_dir_to_none():
-            mod = comtypes.client.GetModule(str(self.typelib_path))
-            other_mod = comtypes.client.GetModule(str(self.other_typelib_path))
+        mod = comtypes.client.GetModule(str(self.typelib_path))
+        other_mod = comtypes.client.GetModule(str(self.other_typelib_path))
         coclass = getattr(mod, name_in_module)
         self.assertEqual(coclass.__name__, name_in_module)
         self.assertEqual(coclass._reg_clsid_, clsid)
