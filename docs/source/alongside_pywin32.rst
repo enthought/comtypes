@@ -209,4 +209,83 @@ methods of an interface through its vtable, so a client can use an
 interface that does not support ``IDispatch``.
 
 
+Creating COM objects and binding
+********************************
+
+:func:`CreateObject` and ``win32com.client.Dispatch`` are the usual entry
+points from a ProgID.  ``CreateObject(..., dynamic=True)`` looks like
+``Dispatch``, but they differ: both return a wrapper holding ``IDispatch``,
+yet ``Dispatch`` first tries to connect to a running object and uses a
+generated class when one can be loaded (without generating one), while
+:func:`CreateObject` always creates a new object and with ``dynamic=True``
+neither generates nor uses a generated class.
+
+Both libraries have early-bound and dynamic dispatch paths; early or dynamic
+is not a difference between them.  A dynamic dispatch object wraps
+``IDispatch`` without a generated class and may read type info lazily.
+
+|comtypes|
+----------
+
+With ``interface=None``, :func:`CreateObject` generates a type library
+wrapper and returns a useful interface when type information is available
+(see :doc:`client` for :func:`CreateObject`, :func:`GetActiveObject`, and
+:func:`CoGetObject`).  With ``dynamic=True``, it skips wrapper generation
+and returns a dynamic dispatch object holding ``IDispatch`` in ``_comobj``.
+
+:func:`CreateObject` also accepts a coclass from a generated module (see
+`Modules generated from a type library`_).  Without ``interface=``, it uses
+the first entry of ``_com_interfaces_`` (default interface first) and
+returns a pointer to that interface; with ``dynamic=True``, that entry is
+unused and it returns a dynamic dispatch object as above:
+
+.. sourcecode:: pycon
+
+    >>> from comtypes.client import CreateObject
+    >>> CreateObject("Scripting.Dictionary")
+    <POINTER(IDictionary) ptr=... at ...>
+    >>> dyn = CreateObject("Scripting.Dictionary", dynamic=True)
+    >>> dyn
+    <comtypes.client.lazybind.Dispatch object at ...>
+    >>> dyn._comobj
+    <POINTER(IDispatch) ptr=... at ...>
+    >>> from comtypes.gen import Scripting
+    >>> CreateObject(Scripting.Dictionary)
+    <POINTER(IDictionary) ptr=... at ...>
+    >>> CreateObject(Scripting.Dictionary, dynamic=True)
+    <comtypes.client.lazybind.Dispatch object at ...>
+
+``pywin32``
+-----------
+
+``win32com.client.Dispatch`` tries to connect to a running object first and
+creates one only if that fails; whether it finds one depends on the
+application.  It does not generate a wrapper class: it returns a generated
+class instance when one can be loaded, or a dynamic dispatch object
+otherwise, both holding ``IDispatch`` in ``_oleobj_``.
+
+``win32com.client.gencache.EnsureDispatch`` calls ``Dispatch`` first, so how
+the object is obtained is the same.  If the result is not a generated
+wrapper instance, it generates that class and rewraps the same object; the
+difference is forcing generation on the spot, not how creation works:
+
+.. sourcecode:: pycon
+
+    >>> from win32com.client import Dispatch, gencache
+    >>> dyn = Dispatch("Scripting.Dictionary")  # no generated class yet
+    >>> dyn
+    <COMObject Scripting.Dictionary>
+    >>> dyn._oleobj_
+    <PyIDispatch at ... with obj at ...>
+    >>> gen = gencache.EnsureDispatch("Scripting.Dictionary")
+    >>> gen
+    <win32com.gen_py.Microsoft Scripting Runtime.IDictionary instance at ...>
+    >>> gen._oleobj_
+    <PyIDispatch at ... with obj at ...>
+    >>> Dispatch("Scripting.Dictionary")  # generated class now cached
+    <win32com.gen_py.Microsoft Scripting Runtime.IDictionary instance at ...>
+
+See `Modules generated from a type library`_ for constants and type checking.
+
+
 .. |comtypes| replace:: ``comtypes``
