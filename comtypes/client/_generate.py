@@ -197,8 +197,12 @@ def _create_module(modulename: str, code: str) -> types.ModuleType:
         import comtypes.gen as g
 
         mod = types.ModuleType(modulename)
-        abs_gen_path = os.path.abspath(g.__path__[0])  # type: ignore
-        mod.__file__ = os.path.join(abs_gen_path, "<memory>")
+        if g.__path__:
+            abs_gen_path = os.path.abspath(g.__path__[0])  # type: ignore
+            mod.__file__ = os.path.join(abs_gen_path, "<memory>")
+        else:
+            # `__path__` is empty if the package exists only in memory.
+            mod.__file__ = "<memory>"
         exec(code, mod.__dict__)
         sys.modules[modulename] = mod
         setattr(g, stem, mod)
