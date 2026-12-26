@@ -25,6 +25,7 @@ from comtypes import GUID, IUnknown, hresult
 from comtypes.automation import (
     DISPPARAMS,
     VARIANT,
+    VT_ARRAY,
     VT_BLOB,
     VT_BLOB_OBJECT,
     VT_BSTR,
@@ -357,6 +358,19 @@ class ArrayTest(unittest.TestCase):
             v = VARIANT()
             v.value = a
             self.assertEqual(v.value, (1, 1, 1, 1))
+
+    def test_int64(self):
+        import array
+
+        # The values do not fit in 32 bits, so a 32-bit VARTYPE cannot pass.
+        for typecode, vt, values in (
+            ("q", VT_I8, (-(2**63), -(2**40), 2**40, 2**63 - 1)),
+            ("Q", VT_UI8, (0, 2**40, 2**63, 2**64 - 1)),
+        ):
+            with self.subTest(typecode=typecode):
+                v = VARIANT(array.array(typecode, values))
+                self.assertEqual(v.vt, VT_ARRAY | vt)
+                self.assertEqual(v.value, values)
 
 
 class UnsupportedVariantTestCase(unittest.TestCase):
