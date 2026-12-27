@@ -1,3 +1,4 @@
+import array
 import datetime
 import decimal
 import sys
@@ -340,8 +341,6 @@ class VariantTestCase(unittest.TestCase):
 
 class ArrayTest(unittest.TestCase):
     def test_double(self):
-        import array
-
         for typecode in "df":
             # because of FLOAT rounding errors, whi will only work for
             # certain values!
@@ -351,8 +350,6 @@ class ArrayTest(unittest.TestCase):
             self.assertEqual(v.value, (1.0, 2.0, 3.0, 4.5))
 
     def test_int(self):
-        import array
-
         for typecode in "bhiBHIlL":
             a = array.array(typecode, (1, 1, 1, 1))
             v = VARIANT()
@@ -360,8 +357,6 @@ class ArrayTest(unittest.TestCase):
             self.assertEqual(v.value, (1, 1, 1, 1))
 
     def test_int64(self):
-        import array
-
         # The values do not fit in 32 bits, so a 32-bit VARTYPE cannot pass.
         for typecode, vt, values in (
             ("q", VT_I8, (-(2**63), -(2**40), 2**40, 2**63 - 1)),
