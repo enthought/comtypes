@@ -936,11 +936,13 @@ DISPID_COLLECT = -8
 _arraycode_to_vartype = {
     "d": VT_R8,
     "f": VT_R4,
+    "q": VT_I8,
     "l": VT_I4,
     "i": VT_INT,
     "h": VT_I2,
     "b": VT_I1,
     "I": VT_UINT,
+    "Q": VT_UI8,
     "L": VT_UI4,
     "H": VT_UI2,
     "B": VT_UI1,
