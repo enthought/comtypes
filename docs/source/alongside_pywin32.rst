@@ -228,10 +228,11 @@ is not a difference between them.  A dynamic dispatch object wraps
 ----------
 
 With ``interface=None``, :func:`CreateObject` generates a type library
-wrapper and returns a useful interface when type information is available
-(see :doc:`client` for :func:`CreateObject`, :func:`GetActiveObject`, and
-:func:`CoGetObject`).  With ``dynamic=True``, it skips wrapper generation
-and returns a dynamic dispatch object holding ``IDispatch`` in ``_comobj``.
+wrapper module and returns a useful interface when type information is
+available (see :doc:`client` for :func:`CreateObject`,
+:func:`GetActiveObject`, and :func:`CoGetObject`).  With ``dynamic=True``,
+it does not generate the type library wrapper module and returns a dynamic
+dispatch object holding ``IDispatch`` in ``_comobj``.
 
 :func:`CreateObject` also accepts a coclass from a generated module (see
 `Modules generated from a type library`_).  Without ``interface=``, it uses
