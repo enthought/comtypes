@@ -57,7 +57,7 @@ class Test(unittest.TestCase):
         doc = word.Documents.Add()
         wrange = doc.Range()
         for i in range(10):
-            wrange.InsertAfter("Hello from comtypes %d\n" % i)
+            wrange.InsertAfter(f"Hello from comtypes {i}\n")
 
         for i, para in enumerate(doc.Paragraphs):
             f = para.Range.Font

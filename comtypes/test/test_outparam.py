@@ -37,7 +37,7 @@ def from_outparam(self):
 def comstring(text, typ=c_wchar_p):
     size = (len(text) + 1) * sizeof(c_wchar)
     mem = _CoTaskMemAlloc(size)
-    logger.debug("malloc'd 0x%x, %d bytes" % (mem, size))
+    logger.debug(f"malloc'd 0x{mem:x}, {size} bytes")
     ptr = cast(mem, typ)
     memmove(mem, text, size)
     return ptr

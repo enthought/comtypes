@@ -139,7 +139,7 @@ class Registrar:
         """Delete logging entries from the registry."""
         clsid = cls._reg_clsid_
         try:
-            _debug('DeleteKey( %s\\CLSID\\%s\\Logging"' % (_explain(HKCR), clsid))
+            _debug(f'DeleteKey( {_explain(HKCR)}\\CLSID\\{clsid}\\Logging"')
             hkey = winreg.OpenKey(HKCR, rf"CLSID\{clsid}")
             winreg.DeleteKey(hkey, "Logging")
         except OSError as detail:
@@ -151,16 +151,16 @@ class Registrar:
         # handlers
         # format
         clsid = cls._reg_clsid_
-        _debug('CreateKey( %s\\CLSID\\%s\\Logging"' % (_explain(HKCR), clsid))
+        _debug(f'CreateKey( {_explain(HKCR)}\\CLSID\\{clsid}\\Logging"')
         hkey = winreg.CreateKey(HKCR, rf"CLSID\{clsid}\Logging")
         for item in levels:
             name, value = item.split("=")
             v = getattr(logging, value)
             assert isinstance(v, int)
-        _debug("SetValueEx(levels, %s)" % levels)
+        _debug(f"SetValueEx(levels, {levels})")
         winreg.SetValueEx(hkey, "levels", None, winreg.REG_MULTI_SZ, levels)
         if format:
-            _debug("SetValueEx(format, %s)" % format)
+            _debug(f"SetValueEx(format, {format})")
             winreg.SetValueEx(hkey, "format", None, winreg.REG_SZ, format)
         else:
             _debug("DeleteValue(format)")

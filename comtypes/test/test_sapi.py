@@ -26,7 +26,7 @@ class Test(unittest.TestCase):
         engine.speak("Hello, World", 0)
         stream.Close()
         filesize = os.stat(fname).st_size
-        self.assertTrue(filesize > 100, "filesize only %d bytes" % filesize)
+        self.assertTrue(filesize > 100, f"filesize only {filesize} bytes")
         os.unlink(fname)
 
     def test_dyndisp(self):

@@ -306,7 +306,7 @@ class Test_STRRET(unittest.TestCase):
         # The leak under test is a `CoTaskMemAlloc` buffer, so track
         # COM allocations directly instead of the working set.
         leaked = find_memleak(func, (5, 10), target="mallocspy")
-        self.assertFalse(leaked, "Leaks %d bytes" % leaked)
+        self.assertFalse(leaked, f"Leaks {leaked} bytes")
 
     def setUp(self):
         self.desktop = _get_desktop_folder()
