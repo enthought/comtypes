@@ -403,11 +403,20 @@ class IUnknown(_IUnknown_Base, metaclass=_cominterface_meta):
     # these are only so that they get a docstring.
     # XXX There should be other ways to install a docstring.
     def AddRef(self) -> int:
-        """Increase the internal refcount by one and return it."""
+        """Increase the internal refcount by one and return it.
+
+        The return value is intended only for test purposes; do not use it
+        for control flow.
+        """
         return self.__com_AddRef()  # type: ignore
 
     def Release(self) -> int:
-        """Decrease the internal refcount by one and return it."""
+        """Decrease the internal refcount by one and return it.
+
+        The return value is intended only for test purposes; do not use it
+        for control flow, call ``Release`` again for a non-zero value, or
+        treat ``0`` as proof that the object has been destroyed.
+        """
         return self.__com_Release()  # type: ignore
 
 

@@ -94,17 +94,29 @@ The ``IUnknown`` as a Python class
               ...
             _ctypes.COMError: (-2147467262, ..., (None, None, None, 0, None))
 
-    .. py:method:: Add()
+    .. py:method:: AddRef()
 
         This wraps the `IUnknown::AddRef <https://learn.microsoft.com/en-us/windows/win32/api/unknwn/nf-unknwn-iunknown-addref>`_.
         Increments the reference count for an interface pointer to a
         COM object and returns the new reference count.
+
+        The return value is intended to be used only for test purposes
+        and must not be used for control flow.
 
     .. py:method:: Release()
 
         This wraps the `IUnknown::Release <https://learn.microsoft.com/en-us/windows/win32/api/unknwn/nf-unknwn-iunknown-release>`_.
         Decrements the reference count for an interface on a COM
         object and returns the new reference count.
+
+        The return value is intended to be used only for test purposes
+        and must not be used for control flow.  A non-zero return value
+        is not a reason to call ``Release`` again: call ``Release`` only
+        for references you own.  Likewise, a return value of ``0`` does
+        not prove that the object has been destroyed.  Tests that assert
+        exact return values do so only for objects whose behaviour has
+        been confirmed (such as in-process test objects), which is the
+        intended test-purpose use.
 
         In other COM technologies, it is necessary to explicitly
         release COM pointers by calling ``Release``.  However, in
@@ -116,6 +128,10 @@ The ``IUnknown`` as a Python class
         In fact, explicitly releasing the pointer can cause issues;
         if ``Release`` is called at the aforementioned timing, it may
         raise an ``OSError`` and be ignored in ``__del__``.
+
+        In the example below, the return value ``0`` is shown only to
+        illustrate the call output; it does not prove that the object
+        was destroyed:
 
         .. doctest::
 
