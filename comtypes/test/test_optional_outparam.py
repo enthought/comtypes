@@ -1,7 +1,7 @@
 import unittest
 from ctypes import HRESULT, POINTER, byref, c_int, c_void_p, memmove, sizeof
 
-from comtypes import BSTR, COMMETHOD, GUID, COMObject, IUnknown
+from comtypes import BSTR, COMMETHOD, GUID, COMObject, IUnknown, hresult
 from comtypes.automation import VARIANT, VT_ERROR
 
 
@@ -53,6 +53,7 @@ class Test_Call(unittest.TestCase):
         self.addCleanup(memmove, byref(missing), bytes(missing), sizeof(missing))
         self.assertEqual(self.ptr.GetVariant(), "spam")
         self.assertEqual(missing.vt, VT_ERROR)
+        self.assertEqual(missing._.scode, hresult.DISP_E_PARAMNOTFOUND)
 
     def test_integer_default(self):
         self.assertEqual(self.ptr.GetInt(), 42)
