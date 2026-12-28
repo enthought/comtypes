@@ -618,23 +618,33 @@ from COM typelibraries.
 .. py:attribute:: gen_dir
 
     This variable determines the directory where the typelib wrappers
-    are written to.  If it is ``None``, modules are only generated in
-    memory.
+    are written to.
 
     ``comtypes.client.gen_dir`` is calculated when the
-    ``comtypes.client`` module is first imported.  It is set to the
-    directory of the ``comtypes.gen`` package when this is a valid
-    file system path; otherwise it is set to ``None``.
+    ``comtypes.client`` module is first imported.  If the directory of
+    the ``comtypes.gen`` package is writable, that directory is the
+    default ``gen_dir`` and generated modules are written there.
 
-    In a script frozen with ``py2exe`` the directory of ``comtypes.gen``
-    is somewhere in a zip-archive, ``gen_dir`` is ``None``, and even
-    if tyelib wrappers are created at runtime no attempt is made to
-    write them to the file system.  Instead, the modules are generated
-    only in memory.
+    If that directory is not writable, an alternative cache directory
+    is created and used instead, so the default value is never
+    ``None``:
 
-    ``comtypes.client.gen_dir`` can also be set to ``None`` to prevent
-    writing typelib wrappers to the file system.  The downside is that
-    for large type libraries the code generation can take some time.
+    - for an ordinary script,
+      ``%APPDATA%\Python\PythonXY\comtypes_cache``, where ``XY`` is
+      the Python major and minor version concatenated (for example
+      ``312`` for Python 3.12);
+    - for a frozen executable,
+      ``comtypes_cache\<executable-name>-XY`` under the temporary
+      directory;
+    - for a frozen DLL, ``comtypes_cache\<DLL-name>-XY`` under the
+      temporary directory.
+
+    Setting ``comtypes.client.gen_dir = None`` before the modules are
+    generated prevents writing typelib wrappers to the file system:
+    they are then generated only in memory, no files are left behind,
+    and generation happens again in each process.  The downside is
+    that for large type libraries the code generation can take some
+    time.
 
 Name collisions in generated modules
 ++++++++++++++++++++++++++++++++++++
@@ -774,7 +784,7 @@ by ``py2exe``:
 Other stuff
 ***********
 
-XXX describe logging, gen_dir, wrap, _manage (?)
+XXX describe logging, wrap, _manage (?)
 
 
 .. |comtypes| replace:: ``comtypes``
