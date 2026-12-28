@@ -77,7 +77,11 @@ def _resolve_argspec(
                 if typ is VARIANT:
                     defval = VARIANT.missing
                 elif typ is ctypes.POINTER(VARIANT):
-                    # The method would write to the shared `VARIANT.missing`.
+                    # Assigning a pointer to the shared `VARIANT.missing`
+                    # for [out, optional] would let the method write through
+                    # it and overwrite the sentinel for later calls. Leaving
+                    # no default makes `ctypes` allocate a fresh `VARIANT`
+                    # for the method to write to instead.
                     if not is_out:
                         defval = ctypes.pointer(VARIANT.missing)
                 else:
