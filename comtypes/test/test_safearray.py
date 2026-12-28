@@ -66,7 +66,7 @@ class VariantTestCase(unittest.TestCase):
         # faults in pages that look like a leak
         # (see https://github.com/enthought/comtypes/issues/971).
         bytes = find_memleak(func, target="mallocspy")
-        self.assertFalse(bytes, "Leaks %d bytes" % bytes)
+        self.assertFalse(bytes, f"Leaks {bytes} bytes")
 
     def test_double_array(self):
         a = array.array("d", (3.14, 2.78))
@@ -82,7 +82,7 @@ class VariantTestCase(unittest.TestCase):
         # resident pages and reports first-call page faults as leaks
         # (see https://github.com/enthought/comtypes/issues/971).
         bytes = find_memleak(func, target="mallocspy")
-        self.assertFalse(bytes, "Leaks %d bytes" % bytes)
+        self.assertFalse(bytes, f"Leaks {bytes} bytes")
 
     def test_float_array(self):
         a = array.array("f", (3.14, 2.78))
@@ -132,7 +132,7 @@ class SafeArrayTestCase(unittest.TestCase):
         # call in a process faults in pages that look like a leak
         # (see https://github.com/enthought/comtypes/issues/971).
         bytes = find_memleak(doit, target="mallocspy")
-        self.assertFalse(bytes, "Leaks %d bytes" % bytes)
+        self.assertFalse(bytes, f"Leaks {bytes} bytes")
 
     def test_VT_I4_leaks(self):
         sa = _midlSAFEARRAY(c_long)
@@ -145,7 +145,7 @@ class SafeArrayTestCase(unittest.TestCase):
         # resident pages and reports first-call page faults as leaks
         # (see https://github.com/enthought/comtypes/issues/971).
         bytes = find_memleak(doit, target="mallocspy")
-        self.assertFalse(bytes, "Leaks %d bytes" % bytes)
+        self.assertFalse(bytes, f"Leaks {bytes} bytes")
 
     def test_VT_I4(self):
         t = _midlSAFEARRAY(c_long)

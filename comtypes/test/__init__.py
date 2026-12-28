@@ -53,7 +53,7 @@ def find_package_modules(package, mask):
         path = package.__path__[0]
         for fnm in os.listdir(path):
             if fnmatch.fnmatchcase(fnm, mask):
-                yield "%s.%s" % (package.__name__, os.path.splitext(fnm)[0])
+                yield f"{package.__name__}.{os.path.splitext(fnm)[0]}"
 
 
 def get_tests(package, mask, verbosity):

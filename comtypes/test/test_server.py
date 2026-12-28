@@ -49,8 +49,8 @@ class TypeLib:
         if not os.path.isfile(idl_path) or open(idl_path, "r").read() != code:
             open(idl_path, "w").write(code)
             os.system(
-                r'call "%%VS71COMNTOOLS%%vsvars32.bat" && '
-                r"midl /nologo %s /tlb %s" % (idl_path, tlb_path)
+                r'call "%VS71COMNTOOLS%vsvars32.bat" && '
+                f"midl /nologo {idl_path} /tlb {tlb_path}"
             )
         # Register the typelib...
         tlib = comtypes.typeinfo.LoadTypeLib(tlb_path)

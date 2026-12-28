@@ -486,7 +486,7 @@ class ITypeComp(IUnknown):
             # Thus, this path is unlikely to be hit in common scenarios.
             raise NotImplementedError
         elif kind == DESCKIND_NONE:
-            raise NameError("Name %s not found" % name)
+            raise NameError(f"Name {name} not found")
         # `DESCKIND_MAX` is an end-of-enumeration marker, not a valid return
         # from `ITypeComp::Bind` in COM. If returned, it implies a malformed
         # type library. The current implementation implicitly returns `None`.

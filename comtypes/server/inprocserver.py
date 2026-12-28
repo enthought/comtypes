@@ -91,7 +91,7 @@ def _setup_logging(clsid: GUID) -> None:
     _logging_configured = True
 
     try:
-        hkey = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"CLSID\%s\Logging" % clsid)
+        hkey = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"CLSID\{clsid}\Logging")
     except OSError:
         return
     from comtypes.logutil import NTDebugHandler

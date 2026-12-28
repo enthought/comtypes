@@ -70,7 +70,7 @@ def GetBestInterface(punk: Any) -> Any:
             tinfo = pdisp.GetTypeInfo(0)
         except COMError:
             pdisp = comtypes.client.dynamic.Dispatch(pdisp)
-            logger.debug("IDispatch.GetTypeInfo(0) failed: %s" % pdisp)
+            logger.debug(f"IDispatch.GetTypeInfo(0) failed: {pdisp}")
             return pdisp
     typeattr = tinfo.GetTypeAttr()
     logger.debug("Default interface is %s", typeattr.guid)

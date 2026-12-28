@@ -87,14 +87,14 @@ class BaseBindTest:
         # With comtypes, one must write xl.Cells.Item(1, b)
 
         for i in range(20):
-            val = "Hi %d" % i
+            val = f"Hi {i}"
             xl.Cells.Item[i + 1, i + 1].Value[()] = val
             self.assertEqual(  # type: ignore
                 xl.Cells.Item[i + 1, i + 1].Value[()], val
             )
 
         for i in range(20):
-            val = "Hi %d" % i
+            val = f"Hi {i}"
             xl.Cells(i + 1, i + 1).Value[()] = val
             self.assertEqual(xl.Cells(i + 1, i + 1).Value[()], val)  # type: ignore
 
