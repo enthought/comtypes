@@ -1275,14 +1275,18 @@ tagARRAYDESC._fields_ = [
 
 # fmt: off
 __known_symbols__ = [
-    "tagARRAYDESC", "BINDPTR", "tagBINDPTR", "ELEMDESC", "tagELEMDESC",
-    "FUNCDESC", "tagFUNCDESC", "ICreateTypeInfo", "ICreateTypeLib",
-    "ICreateTypeLib2", "IDLDESC", "tagIDLDESC", "IProvideClassInfo",
-    "IProvideClassInfo2", "IRecordInfo", "ITypeComp", "ITypeInfo",
-    "ITypeLib", "N10tagVARDESC5DOLLAR_205E", "N11tagELEMDESC5DOLLAR_204E",
-    "N11tagTYPEDESC5DOLLAR_203E", "PARAMDESC", "tagPARAMDESC",
-    "tagPARAMDESCEX", "SAFEARRAYBOUND", "tagSAFEARRAYBOUND", "tagTLIBATTR",
-    "TLIBATTR", "tagTYPEATTR", "TYPEATTR", "tagTYPEDESC", "TYPEDESC",
-    "VARDESC", "tagVARDESC",
+    "tagARRAYDESC", "BINDPTR", "tagBINDPTR", "CALLCONV", "tagCALLCONV",
+    "DESCKIND", "tagDESCKIND", "ELEMDESC", "tagELEMDESC", "FUNCDESC",
+    "tagFUNCDESC", "FUNCFLAGS", "tagFUNCFLAGS", "FUNCKIND", "tagFUNCKIND",
+    "HREFTYPE", "ICreateTypeInfo", "ICreateTypeLib", "ICreateTypeLib2",
+    "IDLDESC", "tagIDLDESC", "IProvideClassInfo", "IProvideClassInfo2",
+    "IRecordInfo", "ITypeComp", "ITypeInfo", "ITypeLib", "LPPARAMDESCEX",
+    "MEMBERID", "N10tagVARDESC5DOLLAR_205E", "N11tagELEMDESC5DOLLAR_204E",
+    "N11tagTYPEDESC5DOLLAR_203E", "OLECHAR", "PARAMDESC", "tagPARAMDESC",
+    "tagPARAMDESCEX", "PVOID", "REGKIND", "tagREGKIND", "SAFEARRAYBOUND",
+    "tagSAFEARRAYBOUND", "SYSKIND", "tagSYSKIND", "tagTLIBATTR", "TLIBATTR",
+    "tagTYPEATTR", "TYPEATTR", "tagTYPEDESC", "TYPEDESC", "TYPEFLAGS",
+    "tagTYPEFLAGS", "TYPEKIND", "tagTYPEKIND", "ULONG_PTR", "VARDESC",
+    "tagVARDESC", "VARFLAGS", "tagVARFLAGS", "VARKIND", "tagVARKIND",
 ]
 # fmt: on

@@ -432,8 +432,9 @@ from comtypes._automation import _vartype_to_ctype as _vartype_to_ctype
 
 # fmt: off
 __known_symbols__ = [
-    "CURRENCY", "CY", "tagCY", "DECIMAL", "tagDEC", "DISPPARAMS",
-    "tagDISPPARAMS", "EXCEPINFO", "tagEXCEPINFO", "IDispatch",
-    "IEnumVARIANT", "SCODE", "VARIANT", "tagVARIANT", "VARIANTARG",
+    "CURRENCY", "CY", "tagCY", "DECIMAL", "tagDEC", "DISPID", "DISPPARAMS",
+    "tagDISPPARAMS", "EXCEPINFO", "tagEXCEPINFO", "IDispatch", "IEnumVARIANT",
+    "INVOKEKIND", "tagINVOKEKIND", "SCODE", "VARENUM", "VARIANT", "tagVARIANT",
+    "VARIANTARG", "VARTYPE",
 ]
 # fmt: on
