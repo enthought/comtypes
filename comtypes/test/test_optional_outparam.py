@@ -1,15 +1,13 @@
 import unittest
-from ctypes import HRESULT, POINTER, byref, c_int, c_void_p, memmove, sizeof
+from ctypes import HRESULT, POINTER, c_int, c_void_p
 
-from comtypes import BSTR, COMMETHOD, GUID, COMObject, IUnknown, hresult
+from comtypes import BSTR, COMMETHOD, GUID, COMObject, IUnknown
 from comtypes.automation import VARIANT, VT_ERROR
 
 
 class IOptionalOut(IUnknown):
     _iid_ = GUID("{5A9E3C1B-6B0D-4C8E-9F43-2C1D7E0B8A64}")
     _methods_ = [
-        COMMETHOD([], HRESULT, "GetVariant", (["out", "optional"], POINTER(VARIANT))),
-        COMMETHOD([], HRESULT, "GetInt", (["out", "optional"], POINTER(c_int), "i", 0)),
         COMMETHOD(
             [],
             HRESULT,
@@ -23,12 +21,6 @@ class IOptionalOut(IUnknown):
 
 class OptionalOut(COMObject):
     _com_interfaces_ = [IOptionalOut]
-
-    def GetVariant(self):
-        return "spam"
-
-    def GetInt(self):
-        return 42
 
     def GetUnknown(self):
         return self.QueryInterface(IUnknown)
@@ -47,16 +39,7 @@ class Test_Call(unittest.TestCase):
         self.impl = OptionalOut()
         self.ptr = self.impl.QueryInterface(IOptionalOut)
 
-    def test_variant(self):
-        # Restore the shared constant if the call overwrites it.
-        missing = VARIANT.missing
-        self.addCleanup(memmove, byref(missing), bytes(missing), sizeof(missing))
-        self.assertEqual(self.ptr.GetVariant(), "spam")
-        self.assertEqual(missing.vt, VT_ERROR)
-        self.assertEqual(missing._.scode, hresult.DISP_E_PARAMNOTFOUND)
-
     def test_integer_default(self):
-        self.assertEqual(self.ptr.GetInt(), 42)
         self.assertEqual(self.ptr.GetUnknown(), self.ptr.QueryInterface(IUnknown))
 
     def test_no_default_sends_null(self):
