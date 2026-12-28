@@ -302,8 +302,9 @@ is generated or dynamic.
 ----------
 
 For generated interfaces, the interface metaclass installs special methods
-by member name rather than by the default-member attribute in the type
-library:
+by member name rather than by the interface's *default member* (the member
+marked with ``DISPID_VALUE``, invoked when the object is called directly as
+``obj(...)``):
 
 * ``Count`` enables ``len(obj)``.
 * ``Item`` enables ``obj[key]``, ``obj[key] = value`` (when ``Item`` is
@@ -357,10 +358,13 @@ methods look members up at runtime:
 * ``obj[key] = value`` assigns through the default member, not ``Item``.
 
 For generated classes, code generation emits ``__call__`` for a default
-member, ``__len__`` for ``Count``, and ``__iter__`` (which tries
-``_NewEnum`` at runtime and raises ``TypeError`` if unsupported).  In the
-measured ``Scripting.Dictionary`` run below, the generated ``IDictionary``
-wrapper does **not** implement ``__getitem__`` or ``__setitem__``:
+member (``DISPID_VALUE``), ``__len__`` for ``Count``, and ``__iter__``
+(which tries ``_NewEnum`` at runtime and raises ``TypeError`` if
+unsupported).  Because ``pywin32`` generates ``__getitem__`` only for an
+``Item`` member that is not the default member, and ``IDictionary.Item`` is
+marked as the default member, the generated ``Scripting.Dictionary`` wrapper
+supports ``gen("b")`` but does **not** implement ``__getitem__`` or
+``__setitem__``:
 
 .. sourcecode:: pycon
 
@@ -381,7 +385,7 @@ wrapper does **not** implement ``__getitem__`` or ``__setitem__``:
     >>> gen["a"] = 1
     Traceback (most recent call last):
       ...
-    AttributeError: '<win32com.gen_py.Microsoft Scripting Runtime.IDictionary instance at ...>' object has no attribute '__setitem__'
+    TypeError: 'IDictionary' object does not support item assignment
 
 
 .. |comtypes| replace:: ``comtypes``
