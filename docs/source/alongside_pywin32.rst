@@ -289,4 +289,103 @@ difference is forcing generation on the spot, not how creation works:
 See `Modules generated from a type library`_ for constants and type checking.
 
 
+Calling special methods and Pythonic access
+*******************************************
+
+Interfaces with collection-like members often support Pythonic syntax such
+as ``obj[key]``, ``obj[key] = value``, ``len(obj)``, iteration, and calling
+the object itself (``obj(key)``).  Interfaces without those members do not.
+Which operations work depends on both the library and whether the wrapper
+is generated or dynamic.
+
+|comtypes|
+----------
+
+For generated interfaces, the interface metaclass installs special methods
+by member name rather than by the interface's *default member* (the member
+marked with ``DISPID_VALUE``, invoked when the object is called directly as
+``obj(...)``):
+
+* ``Count`` enables ``len(obj)``.
+* ``Item`` enables ``obj[key]``, ``obj[key] = value`` (when ``Item`` is
+  assignable), and ``obj(key)``.  ``obj[key]`` also accepts tuple keys and
+  ``obj[:]`` (calling ``Item`` with no arguments), and turns
+  ``DISP_E_BADINDEX`` into ``IndexError``.
+* ``_NewEnum`` enables iteration.
+
+Enumeration interfaces (``IEnum*`` with ``Next``, ``Skip``, ``Reset``, and
+``Clone``) receive ``__iter__``, ``__next__``, and ``__getitem__`` from
+code generation.  Generated type annotations mirror the same rules.
+
+Dynamic dispatch objects (see :func:`CreateObject` with ``dynamic=True``)
+are separate implementations and do not define ``len(obj)``:
+
+* When type information is available (``comtypes.client.lazybind.Dispatch``),
+  ``obj(key)``, ``obj[key]``, and ``obj[key] = value`` go through the default
+  member (``DISPID_VALUE``), with iteration as a fallback for ``obj[key]``.
+* When type information is unavailable (``comtypes.client.dynamic._Dispatch``),
+  ``obj[index]`` reads the enumeration at that index; there is no
+  ``obj[key] = value`` and no calling the object itself.
+
+.. sourcecode:: pycon
+
+    >>> from comtypes.client import CreateObject
+    >>> gen = CreateObject("Scripting.Dictionary")
+    >>> gen["a"] = 1
+    >>> gen.Add("b", 2)  # returns the HRESULT
+    0
+    >>> gen["b"], gen("b"), len(gen), list(gen)
+    (2, 2, 2, ['a', 'b'])
+    >>> dyn = CreateObject("Scripting.Dictionary", dynamic=True)
+    >>> dyn["a"] = 1
+    >>> dyn.Add("b", 2)
+    >>> dyn["b"], dyn("b"), list(dyn)
+    (2, 2, ['a', 'b'])
+    >>> len(dyn)
+    Traceback (most recent call last):
+      ...
+    TypeError: object of type 'Dispatch' has no len()
+
+``pywin32``
+-----------
+
+For dynamic dispatch (``win32com.client.dynamic.CDispatch``), the special
+methods look members up at runtime:
+
+* ``len(obj)`` looks for ``Count`` and raises ``TypeError`` if absent.
+* ``obj[key]`` with an integer key tries enumeration through ``_NewEnum``
+  first and falls back to ``Item``.
+* ``obj[key] = value`` assigns through the default member, not ``Item``.
+
+For generated classes, code generation emits ``__call__`` for a default
+member (``DISPID_VALUE``), ``__len__`` for ``Count``, and ``__iter__``
+(which tries ``_NewEnum`` at runtime and raises ``TypeError`` if
+unsupported).  Because ``pywin32`` generates ``__getitem__`` only for an
+``Item`` member that is not the default member, and ``IDictionary.Item`` is
+marked as the default member, the generated ``Scripting.Dictionary`` wrapper
+supports ``gen("b")`` but does **not** implement ``__getitem__`` or
+``__setitem__``:
+
+.. sourcecode:: pycon
+
+    >>> import win32com.client.dynamic, win32com.client.gencache
+    >>> dyn = win32com.client.dynamic.Dispatch("Scripting.Dictionary")
+    >>> dyn["a"] = 1
+    >>> dyn.Add("b", 2)
+    >>> dyn["b"], dyn("b"), len(dyn), list(dyn)
+    (2, 2, 2, ['a', 'b'])
+    >>> gen = win32com.client.gencache.EnsureDispatch("Scripting.Dictionary")
+    >>> gen.Add("b", 2)
+    >>> gen("b"), len(gen), list(gen)
+    (2, 1, ['b'])
+    >>> gen["b"]
+    Traceback (most recent call last):
+      ...
+    TypeError: 'IDictionary' object is not subscriptable
+    >>> gen["a"] = 1
+    Traceback (most recent call last):
+      ...
+    TypeError: 'IDictionary' object does not support item assignment
+
+
 .. |comtypes| replace:: ``comtypes``
