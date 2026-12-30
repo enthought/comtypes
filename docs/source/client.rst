@@ -636,6 +636,84 @@ from COM typelibraries.
     writing typelib wrappers to the file system.  The downside is that
     for large type libraries the code generation can take some time.
 
+Troubleshooting stale or broken generated modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+The generated wrapper and friendly modules are a cache: they can be
+deleted, and they are generated again from the type library when they
+are needed.  Where the cache is stored is described in
+:py:attr:`.gen_dir`.
+
+Typical symptoms of a stale or broken generated module are an
+``ImportError``, a ``NameError`` or a ``SyntaxError`` that keeps coming
+back, a new member of an interface that does not appear after the
+target application was updated, or a definition that does not change
+after upgrading |comtypes|.
+
+**When regeneration happens automatically**
+
+When a module is loaded through :py:func:`GetModule` (this includes the
+calls made indirectly by ``CreateObject`` and similar functions), a
+missing, broken or out-of-date generated module is regenerated
+automatically.  If either the wrapper module or the friendly module is
+missing or fails to import, both are generated again.
+
+A generated wrapper records the |comtypes| version that wrote it and the
+modification time of the type library file.  When these do not match,
+importing it raises ``ImportError: Wrong version`` or
+``ImportError: Typelib different than module``, and the ``GetModule``
+path answers by generating the modules again.
+
+This detection is limited.  It compares the modification time of the
+type library file, not its content, so a type library that was replaced
+without a change of its modification time is not detected.  Do not
+assume that a changed type library always triggers regeneration.
+
+Importing a generated module directly, for example
+``import comtypes.gen.Scripting``, is a normal and supported pattern,
+and it is often needed for static analysis.  It does not trigger
+regeneration by itself: if the module is broken or stale and
+``GetModule`` has not run first, the error is raised as it is.  Calling
+``GetModule`` before the import brings the automatic regeneration
+described above into play:
+
+.. sourcecode:: python
+
+    from comtypes.client import GetModule
+
+    GetModule("scrrun.dll")  # regenerates the modules if they are stale
+    import comtypes.gen.Scripting
+
+**Clearing the cache**
+
+When the automatic regeneration is not enough, delete the cache with:
+
+.. sourcecode:: console
+
+    py -m comtypes.clear_cache
+
+The command asks for a confirmation, which ``-y`` answers in advance.
+It removes both locations where the cache can be stored, so a stale
+module cannot stay importable from the other one.  Removing only one of
+them by hand can leave exactly that situation behind.
+
+Keep the following in mind:
+
+- Clearing the cache removes the generated files, including any edits
+  that were made to them by hand.  The modules are generated again the
+  next time they are needed.
+- A module that is already imported in a running process keeps being
+  used as it is.  Restart the process, or run the script again, to pick
+  up the regenerated module.
+- The command must be run with the same Python environment as the
+  application.  Clearing the cache of a different environment has no
+  effect on the application.
+
+Clearing the cache does not always help.  If the problem stays after a
+clean restart in the right environment, the generation itself may be
+failing, and removing the generated files cannot fix that: look at the
+error that is raised while the modules are being generated.
+
 Name collisions in generated modules
 ++++++++++++++++++++++++++++++++++++
 
