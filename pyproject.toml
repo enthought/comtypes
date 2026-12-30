@@ -68,7 +68,6 @@ ignore = ["E402"]
 "comtypes/client/_constants.py" = ["F401"]
 "comtypes/server/automation.py" = ["F403", "F405"]
 "comtypes/server/connectionpoints.py" = ["F401", "F403", "F405"]
-"comtypes/server/inprocserver.py" = ["E722"]
 # gen directory
 "comtypes/gen/*" = ["E", "F", "I"]
 # stub
