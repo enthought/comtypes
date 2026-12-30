@@ -1,9 +1,9 @@
 import logging
-from ctypes import *
+from ctypes import pointer
 
 from comtypes import COMObject, IUnknown
 from comtypes.automation import IDispatch, IEnumVARIANT
-from comtypes.hresult import *
+from comtypes.hresult import E_POINTER, S_FALSE, S_OK
 
 logger = logging.getLogger(__name__)
 
