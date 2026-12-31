@@ -122,6 +122,9 @@ def FindOutgoingInterface(source: IUnknown) -> type[IUnknown]:
         if guid == comtypes.GUID():
             # Some COM servers, even if they implement `IProvideClassInfo2`,
             # may return GUID_NULL instead of the default source interface's GUID.
+            interface = find_single_connection_interface(source)
+            if interface is not None:
+                return interface
             raise NotImplementedError("retrieved outgoing interface IID is GUID_NULL")
         # another try: block needed?
         try:
@@ -146,34 +149,73 @@ def FindOutgoingInterface(source: IUnknown) -> type[IUnknown]:
         logger.debug("%s using sinkinterface from clsid %s", source, interface)
         return interface
 
-    # interface = find_single_connection_interface(source)
-    # if interface:
-    #     return interface
+    interface = find_single_connection_interface(source)
+    if interface is not None:
+        return interface
 
     raise TypeError("cannot determine source interface")
 
 
-def find_single_connection_interface(source):
-    # Enumerate the connection interfaces.  If we find a single one,
-    # return it, if there are more, we give up since we cannot
-    # determine which one to use.
-    cpc = source.QueryInterface(IConnectionPointContainer)
-    enum = cpc.EnumConnectionPoints()
-    iid = enum.next().GetConnectionInterface()
+def find_single_connection_interface(source: IUnknown) -> type[IUnknown] | None:
+    # Enumerate the connection interfaces via `IEnumConnectionPoints::Next`.
+    # https://learn.microsoft.com/en-us/windows/win32/api/ocidl/nf-ocidl-ienumconnectionpoints-next
+    # If we find a single one, return it; if there are zero or more than one,
+    # we give up since we cannot determine which one to use.
+    try:
+        cpc = source.QueryInterface(IConnectionPointContainer)
+    except COMError as err:
+        logger.debug("%s connection point container query failed: %s", source, err)
+        if err.hresult == hresult.E_NOINTERFACE:
+            return None
+        raise
+
+    try:
+        enum = cpc.EnumConnectionPoints()
+    except COMError as err:
+        logger.debug("%s EnumConnectionPoints failed: %s", source, err)
+        if err.hresult == hresult.E_NOTIMPL:
+            return None
+        raise
+
+    try:
+        cp = next(enum)
+    except StopIteration:
+        logger.debug("%s has no connection points", source)
+        return None
+    except COMError as err:
+        logger.debug("%s first connection point enumeration failed: %s", source, err)
+        if err.hresult == hresult.E_NOTIMPL:
+            return None
+        raise
+
     try:
         next(enum)
     except StopIteration:
-        try:
-            interface = comtypes.com_interface_registry[str(iid)]
-        except KeyError:
+        pass
+    except COMError as err:
+        logger.debug("%s second connection point enumeration failed: %s", source, err)
+        if err.hresult == hresult.E_NOTIMPL:
             return None
-        else:
-            logger.debug("%s using sinkinterface from iid %s", source, interface)
-            return interface
+        raise
     else:
         logger.debug("%s has more than one connection point", source)
+        return None
 
-    return None
+    try:
+        iid = cp.GetConnectionInterface()
+    except COMError as err:
+        logger.debug("%s GetConnectionInterface failed: %s", source, err)
+        if err.hresult == hresult.E_NOTIMPL:
+            return None
+        raise
+
+    try:
+        interface = comtypes.com_interface_registry[str(iid)]
+    except KeyError:
+        logger.debug("%s has an unregistered connection interface %s", source, iid)
+        return None
+    logger.debug("%s using sinkinterface from iid %s", source, interface)
+    return interface
 
 
 def report_errors(func: Callable[..., Any]) -> Callable[..., Any]:
