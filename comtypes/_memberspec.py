@@ -72,15 +72,28 @@ def _resolve_argspec(
         idl, typ, argname, defval = _unpack_argspec(*item)  # type: ignore
         pflags = _encode_idl(idl)
         if "optional" in idl:
+            is_out = "out" in idl and "in" not in idl
             if defval is _NOTHING:
                 if typ is VARIANT:
                     defval = VARIANT.missing
                 elif typ is ctypes.POINTER(VARIANT):
-                    defval = ctypes.pointer(VARIANT.missing)
+                    # Assigning a pointer to the shared `VARIANT.missing`
+                    # for [out, optional] would let the method write through
+                    # it and overwrite the sentinel for later calls. Leaving
+                    # no default makes `ctypes` allocate a fresh `VARIANT`
+                    # for the method to write to instead.
+                    if not is_out:
+                        defval = ctypes.pointer(VARIANT.missing)
                 else:
                     # msg = f"'optional' only allowed for VARIANT and VARIANT*, not for {typ.__name__}"
                     # warnings.warn(msg, IDLWarning, stacklevel=2)
                     defval = typ()
+            elif (
+                is_out and isinstance(defval, int) and issubclass(typ, ctypes._Pointer)
+            ):
+                # An integer is not a valid pointer. Without a default value,
+                # `ctypes` allocates the storage.
+                defval = _NOTHING
         if defval is _NOTHING:
             paramflags.append((pflags, argname))
         else:

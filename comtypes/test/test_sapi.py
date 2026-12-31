@@ -32,6 +32,16 @@ class Test(unittest.TestCase):
     def test_dyndisp(self):
         return self.test(dynamic=True)
 
+    def test_optional_out_param(self):
+        lexicon = CreateObject("SAPI.SpLexicon")
+        # HRESULT GetWords(
+        #     [in, optional, defaultvalue(3)] SpeechLexiconType Flags,
+        #     [out, optional, defaultvalue(0)] long* GenerationId,
+        #     [out, retval] ISpeechLexiconWords** Words);
+        generation_id, words = lexicon.GetWords()
+        self.assertEqual(generation_id, lexicon.GenerationId)
+        self.assertGreaterEqual(words.Count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
