@@ -2,6 +2,7 @@ import gc
 import tempfile
 import time
 import unittest as ut
+from _ctypes import COMError
 from collections.abc import Sequence
 from ctypes import HRESULT, byref, pointer
 from ctypes.wintypes import MSG
@@ -17,7 +18,14 @@ from comtypes.connectionpoints import (
     IConnectionPointContainer,
     IEnumConnectionPoints,
 )
-from comtypes.hresult import E_INVALIDARG, E_POINTER, S_FALSE, S_OK
+from comtypes.hresult import (
+    E_INVALIDARG,
+    E_NOTIMPL,
+    E_POINTER,
+    E_UNEXPECTED,
+    S_FALSE,
+    S_OK,
+)
 from comtypes.messageloop import (
     PM_REMOVE,
     DispatchMessage,
@@ -214,13 +222,16 @@ class _EnumConnectionPoints(COMObject):
 class _ContainerOnlySource(COMObject):
     _com_interfaces_ = [IConnectionPointContainer]
 
-    def __init__(self, iids: Sequence[GUID]) -> None:
+    def __init__(self, iids: Sequence[GUID], *, enum_hresult: int = S_OK) -> None:
         super().__init__()
         self._cps = [_ConnectionPoint(iid) for iid in iids]
+        self._enum_hresult = enum_hresult
 
     def IConnectionPointContainer_EnumConnectionPoints(self, this, ppEnum):
         if not ppEnum:
             return E_POINTER
+        if self._enum_hresult != S_OK:
+            return self._enum_hresult
         enum = _EnumConnectionPoints(self._cps)
         return enum.IUnknown_QueryInterface(
             None, pointer(IEnumConnectionPoints._iid_), ppEnum
@@ -230,8 +241,10 @@ class _ContainerOnlySource(COMObject):
 class _ProvideClassInfoSource(_ContainerOnlySource):
     _com_interfaces_ = [IProvideClassInfo2, IConnectionPointContainer]
 
-    def __init__(self, default_iid: GUID, iids: Sequence[GUID]) -> None:
-        super().__init__(iids)
+    def __init__(
+        self, default_iid: GUID, iids: Sequence[GUID], *, enum_hresult: int = S_OK
+    ) -> None:
+        super().__init__(iids, enum_hresult=enum_hresult)
         self._default_iid = default_iid
 
     def IProvideClassInfo2_GetGUID(self, dwGuidKind: int) -> GUID:
@@ -283,6 +296,43 @@ class Test_FindOutgoingInterface(ut.TestCase):
         source = _ProvideClassInfoOnlySource(GUID()).QueryInterface(IUnknown)
         with self.assertRaises(NotImplementedError):
             FindOutgoingInterface(source)
+
+    def test_enum_connection_points_not_implemented(self):
+        for obj, expected_error, message in (
+            (
+                _ProvideClassInfoSource(GUID(), [], enum_hresult=E_NOTIMPL),
+                NotImplementedError,
+                "retrieved outgoing interface IID is GUID_NULL",
+            ),
+            (
+                _ContainerOnlySource([], enum_hresult=E_NOTIMPL),
+                TypeError,
+                "cannot determine source interface",
+            ),
+        ):
+            with self.subTest(source=type(obj)):
+                source = obj.QueryInterface(IUnknown)
+                with self.assertLogs("comtypes.client._events", level="DEBUG") as logs:
+                    with self.assertRaisesRegex(expected_error, message):
+                        FindOutgoingInterface(source)
+                self.assertTrue(
+                    any("EnumConnectionPoints failed" in log for log in logs.output)
+                )
+
+    def test_enum_connection_points_unexpected_error(self):
+        for obj in (
+            _ProvideClassInfoSource(GUID(), [], enum_hresult=E_UNEXPECTED),
+            _ContainerOnlySource([], enum_hresult=E_UNEXPECTED),
+        ):
+            with self.subTest(source=type(obj)):
+                source = obj.QueryInterface(IUnknown)
+                with self.assertLogs("comtypes.client._events", level="DEBUG") as logs:
+                    with self.assertRaises(COMError) as caught:
+                        FindOutgoingInterface(source)
+                self.assertEqual(caught.exception.hresult, E_UNEXPECTED)
+                self.assertTrue(
+                    any("EnumConnectionPoints failed" in log for log in logs.output)
+                )
 
     def test_non_null_guid_from_provide_class_info2(self):
         source = _ProvideClassInfoSource(
