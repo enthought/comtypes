@@ -104,6 +104,9 @@ delete files and folders.
     Help on POINTER(IFileSystem...
 
 
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
 Calling methods
 +++++++++++++++
 
