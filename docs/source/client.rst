@@ -571,6 +571,16 @@ and passes it as second parameter to the ``GetEvents()`` function:
 Typelibraries
 *************
 
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+When a type library changes, ``comtypes`` may continue to use an
+older generated module cached on disk.  To resolve issues with stale
+or broken generated modules, you can delete the corresponding module
+files from the ``comtypes.gen`` package directory or use functions
+from ``comtypes.clear_cache`` to clean the cache.
+
+
 Accessing type libraries
 ++++++++++++++++++++++++
 
