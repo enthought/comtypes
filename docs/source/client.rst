@@ -78,6 +78,7 @@ type library is not exposed by the object itself, the wrapper can be
 created by calling the ``GetModule`` function.
 
 
+
 Using COM objects
 *****************
 
@@ -103,7 +104,6 @@ delete files and folders.
     >>> help(fso)  # doctest: +ELLIPSIS
     Help on POINTER(IFileSystem...
 
-
 Calling methods
 +++++++++++++++
 
@@ -122,13 +122,19 @@ containing the ``HRESULT`` value.
 
 
 Accessing properties
-++++++++++++++++++++
+Typelibraries
+*************
 
-COM properties present some challenges.  Properties can be read-write,
-read-only, or write-only.  They may have zero, one, or more arguments;
-arguments may even be optional.
+.. _troubleshooting-generated-modules:
 
-The ``Scripting.Dictionary`` object provides a dictionary-like interface.
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+If you encounter issues with generated modules, such as missing methods or
+incorrect signatures, it is often because the generated code is stale. You can
+force regeneration by deleting the ``comtypes.gen`` directory or the specific
+module file within it. The next time you import the module, |comtypes| will
+regenerate it from the type library.
 This example demonstrates accessing and modifying the ``CompareMode``
 property, which controls how keys are compared:
 
@@ -141,6 +147,15 @@ property, which controls how keys are compared:
     >>> dic.CompareMode
     1
 
+
+Troubleshooting Stale or Broken Generated Modules
+++++++++++++++++++++++++++++++++++++++++++++++++
+
+If you encounter issues with generated modules, such as missing methods or
+incorrect signatures, it is often because the generated code is stale. You can
+force regeneration by deleting the ``comtypes.gen`` directory or the specific
+module file within it. The next time you import the module, |comtypes| will
+regenerate it from the type library.
 
 Properties with arguments (named properties)
 --------------------------------------------
@@ -342,6 +357,21 @@ parameters.  This code snippet was contributed by a user:
 COM events
 **********
 
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+When type libraries change or when generated wrapper modules become
+corrupted or stale, |comtypes| may fail to load them correctly or
+attribute lookups may fail.  Generated modules are stored in the
+``comtypes.gen`` package namespace.
+
+To resolve issues with stale or broken modules, locate and delete the
+corresponding generated module files from the ``comtypes.gen`` directory
+(often found in the Python environment's site-packages or user site
+directory).  Alternatively, remove the entire ``comtypes.gen`` directory or
+clear its contents so that |comtypes| can regenerate clean wrapper modules
+from the current type library definitions.
+
 Some COM objects support events, which allows them to notify the user
 of the object when something happens.  The standard COM mechanism is
 based on so-called *connection points*.
@@ -396,6 +426,76 @@ based on so-called *connection points*.
     Pressing Control-C raises a KeyboardError exception and terminates
     the function immediately.
 
+
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+Generated modules are a disk cache created from COM type libraries inside
+the ``comtypes.gen`` package.  When a generated module becomes stale or
+broken, you may see a recurring ``ImportError``, ``NameError``, or
+``SyntaxError``, miss a new member after updating the target application,
+or keep seeing an old definition after upgrading |comtypes|.
+
+Deleting the cache is sometimes the right fix, but it is not always
+necessary and does not fix every failure.  The key distinction is whether
+the module is loaded through ``GetModule`` or imported directly.
+
+When a module is loaded through ``GetModule`` (including indirectly
+through ``CreateObject`` and similar entry points), a missing, broken, or
+out-of-date generated module is regenerated automatically.  If either the
+wrapper module or the friendly module is missing or fails to import, both
+are regenerated.
+
+Importing a generated module directly, such as
+``import comtypes.gen.Scripting``, is a normal and supported pattern and
+is often needed for static analysis.  Direct import by itself does not
+trigger regeneration, however: if a broken or stale module is imported
+without ``GetModule`` having run first, its error surfaces as-is.  Calling
+``GetModule`` before the import brings automatic regeneration into play
+(illustrative example):
+
+.. sourcecode:: python
+
+    from comtypes.client import GetModule
+
+    GetModule('scrrun.dll')
+    import comtypes.gen.Scripting
+
+Automatic staleness detection is limited.  A generated wrapper records the
+|comtypes| version and the type library file's modification time.  When
+either does not match, importing the wrapper raises
+``ImportError: Wrong version`` or
+``ImportError: Typelib different than module``, which the ``GetModule``
+path turns into regeneration.  Because detection checks the file's
+modification time rather than its contents, a type library replaced
+without changing its modification time is not detected automatically.
+
+When manual cleanup is needed, delete the cached modules with:
+
+.. sourcecode:: shell
+
+    py -m comtypes.clear_cache
+
+This is the supported way to clear the cache because it removes both
+candidate cache locations; deleting only one location can leave a stale
+module importable from the other.  For details on how the cache directory
+is chosen, see :py:attr:`gen_dir`.
+
+Keep two caveats in mind when clearing the cache:
+
+- Clearing the cache removes the generated files, including any hand edits
+  made to them; the modules are regenerated the next time they are needed.
+- ``py -m comtypes.clear_cache`` must be run with the same Python
+  environment as the application.  Clearing the cache of a different
+  environment has no effect on the application.
+- A module already imported in a running Python process continues to be
+  used as-is.  Restart the process or run the script again to pick up the
+  regenerated module.
+
+If clearing the cache still does not resolve the problem, the module may
+still be loaded in a running process, a different Python environment's
+cache may have been cleared, or code generation itself may be failing,
+which deleting the cache cannot fix.
 
 Examples
 ++++++++
@@ -500,6 +600,16 @@ and passes it as second parameter to the ``GetEvents()`` function:
 
 Typelibraries
 *************
+
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+When a type library changes, ``comtypes`` may continue to use an
+older generated module cached on disk.  To resolve issues with stale
+or broken generated modules, you can delete the corresponding module
+files from the ``comtypes.gen`` package directory or use functions
+from ``comtypes.clear_cache`` to clean the cache.
+
 
 Accessing type libraries
 ++++++++++++++++++++++++
