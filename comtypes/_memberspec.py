@@ -76,7 +76,12 @@ def _resolve_argspec(
                 if typ is VARIANT:
                     defval = VARIANT.missing
                 elif typ is ctypes.POINTER(VARIANT):
-                    defval = ctypes.pointer(VARIANT.missing)
+                    if "out" in idl and "in" not in idl:
+                        # The method writes to this `VARIANT`. A copy for each
+                        # method keeps the shared `VARIANT.missing` unchanged.
+                        defval = ctypes.pointer(VARIANT(VARIANT.missing))
+                    else:
+                        defval = ctypes.pointer(VARIANT.missing)
                 else:
                     # msg = f"'optional' only allowed for VARIANT and VARIANT*, not for {typ.__name__}"
                     # warnings.warn(msg, IDLWarning, stacklevel=2)
