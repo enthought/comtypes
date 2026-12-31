@@ -107,6 +107,19 @@ delete files and folders.
 Troubleshooting Stale or Broken Generated Modules
 +++++++++++++++++++++++++++++++++++++++++++++++++
 
+When type libraries change or when generated wrapper modules become
+corrupted or stale, |comtypes| may fail to load them correctly or
+attribute lookups may fail.  Generated modules are stored in the
+``comtypes.gen`` package namespace.
+
+To resolve issues with stale or broken modules, locate and delete
+the corresponding generated module files from the ``comtypes.gen``
+directory (often found in the Python environment's site-packages
+or user site directory).  Alternatively, remove the entire
+``comtypes.gen`` directory or clear its contents so that
+|comtypes| can regenerate clean wrapper modules from the current
+type library definitions.
+
 Calling methods
 +++++++++++++++
 
