@@ -122,13 +122,19 @@ containing the ``HRESULT`` value.
 
 
 Accessing properties
-++++++++++++++++++++
+Typelibraries
+*************
 
-COM properties present some challenges.  Properties can be read-write,
-read-only, or write-only.  They may have zero, one, or more arguments;
-arguments may even be optional.
+.. _troubleshooting-generated-modules:
 
-The ``Scripting.Dictionary`` object provides a dictionary-like interface.
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+If you encounter issues with generated modules, such as missing methods or
+incorrect signatures, it is often because the generated code is stale. You can
+force regeneration by deleting the ``comtypes.gen`` directory or the specific
+module file within it. The next time you import the module, |comtypes| will
+regenerate it from the type library.
 This example demonstrates accessing and modifying the ``CompareMode``
 property, which controls how keys are compared:
 
