@@ -78,22 +78,6 @@ type library is not exposed by the object itself, the wrapper can be
 created by calling the ``GetModule`` function.
 
 
-Troubleshooting Stale or Broken Generated Modules
-+++++++++++++++++++++++++++++++++++++++++++++++++
-
-When type libraries change or when generated wrapper modules become
-corrupted or stale, |comtypes| may fail to load them correctly or
-attribute lookups may fail.  Generated modules are stored in the
-``comtypes.gen`` package namespace.
-
-To resolve issues with stale or broken modules, locate and delete
-the corresponding generated module files from the ``comtypes.gen``
-directory (often found in the Python environment's site-packages
-or user site directory).  Alternatively, remove the entire
-``comtypes.gen`` directory or clear its contents so that
-|comtypes| can regenerate clean wrapper modules from the current
-type library definitions.
-
 
 Using COM objects
 *****************
@@ -357,6 +341,21 @@ parameters.  This code snippet was contributed by a user:
 
 COM events
 **********
+
+Troubleshooting Stale or Broken Generated Modules
++++++++++++++++++++++++++++++++++++++++++++++++++
+
+When type libraries change or when generated wrapper modules become
+corrupted or stale, |comtypes| may fail to load them correctly or
+attribute lookups may fail.  Generated modules are stored in the
+``comtypes.gen`` package namespace.
+
+To resolve issues with stale or broken modules, locate and delete the
+corresponding generated module files from the ``comtypes.gen`` directory
+(often found in the Python environment's site-packages or user site
+directory).  Alternatively, remove the entire ``comtypes.gen`` directory or
+clear its contents so that |comtypes| can regenerate clean wrapper modules
+from the current type library definitions.
 
 Some COM objects support events, which allows them to notify the user
 of the object when something happens.  The standard COM mechanism is
