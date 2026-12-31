@@ -57,7 +57,7 @@ def inproc_find_class(clsid: GUID) -> type[COMObject]:
     key = winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, f"CLSID\\{clsid}\\InprocServer32")
     try:
         pathdir = winreg.QueryValueEx(key, "PythonPath")[0]
-    except:
+    except OSError:
         _debug("NO path to insert")
     else:
         if pathdir not in sys.path:
@@ -100,13 +100,14 @@ def _setup_logging(clsid: GUID) -> None:
     try:
         val, typ = winreg.QueryValueEx(hkey, "format")
         formatter = logging.Formatter(val)
-    except:
+    except (OSError, TypeError, ValueError):
+        # No `format` value, a value that is not a string, or an invalid one.
         formatter = logging.Formatter("(Thread %(thread)s):%(levelname)s:%(message)s")
     handler.setFormatter(formatter)
     logging.root.addHandler(handler)
     try:
         values, typ = winreg.QueryValueEx(hkey, "levels")
-    except:
+    except OSError:
         return
     if typ == winreg.REG_SZ:
         values = [values]
