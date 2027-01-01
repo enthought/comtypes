@@ -112,7 +112,7 @@ def catch_errors(
         except E_NotImplemented:
             _warning("Unimplemented method %s.%s called", interface.__name__, mthname)
             return hresult.E_NOTIMPL
-        except:
+        except BaseException:
             _error(
                 "Exception in %s.%s implementation:",
                 interface.__name__,
@@ -221,7 +221,7 @@ def hack(
         except E_NotImplemented:
             _warning("Unimplemented method %s.%s called", interface.__name__, mthname)
             return hresult.E_NOTIMPL
-        except:
+        except BaseException:
             _error(
                 "Exception in %s.%s implementation:",
                 interface.__name__,
